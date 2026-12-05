@@ -1,7 +1,5 @@
 package com.proyecto.modelo;
 
-import com.proyecto.servicio.Util;
-
 public class MateriaPrima {
 
     private String id;
@@ -72,13 +70,5 @@ public class MateriaPrima {
             return "rojo";
         }
         return isBajo() ? "ambar" : "verde";
-    }
-
-    public String getCantidadTexto() {
-        return Util.numero(cantidadDisponible);
-    }
-
-    public String getMinimoTexto() {
-        return Util.numero(stockMinimo);
     }
 }

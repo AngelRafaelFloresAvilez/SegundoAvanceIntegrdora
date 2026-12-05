@@ -1,21 +1,17 @@
 package com.proyecto.modelo;
 
-import com.proyecto.servicio.Util;
-
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 public class Movimiento {
 
-    private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
-    private final LocalDateTime fecha;
-    private final String tipo;
-    private final String categoria;
-    private final String referencia;
-    private final String detalle;
-    private final double cantidad;
-    private final String usuario;
+    private LocalDateTime fecha;
+    private String tipo;
+    private String categoria;
+    private String referencia;
+    private String detalle;
+    private double cantidad;
+    private String usuario;
 
     public Movimiento(LocalDateTime fecha, String tipo, String categoria, String referencia,
                       String detalle, double cantidad, String usuario) {
@@ -33,7 +29,7 @@ public class Movimiento {
     }
 
     public String getFechaTexto() {
-        return fecha.format(FORMATO);
+        return fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
     }
 
     public String getTipo() {
@@ -52,8 +48,8 @@ public class Movimiento {
         return detalle;
     }
 
-    public String getCantidadTexto() {
-        return Util.numero(cantidad);
+    public double getCantidad() {
+        return cantidad;
     }
 
     public String getUsuario() {

@@ -1,7 +1,6 @@
 package com.proyecto.servlet;
 
 import com.proyecto.modelo.MateriaPrima;
-import com.proyecto.servicio.Almacen;
 import com.proyecto.servicio.NegocioException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -17,8 +16,8 @@ public class MateriaPrimaServlet extends BaseServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         req.setAttribute("materiales", almacen().filtrarMateriales(
                 param(req, "q"), param(req, "categoria"), param(req, "unidad")));
-        req.setAttribute("categorias", Almacen.CATEGORIAS);
-        req.setAttribute("unidades", Almacen.UNIDADES);
+        req.setAttribute("categorias", almacen().getCategorias());
+        req.setAttribute("unidades", almacen().getUnidades());
         mostrar(req, resp, "materia-prima", "materia");
     }
 
@@ -26,27 +25,23 @@ public class MateriaPrimaServlet extends BaseServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         String accion = param(req, "accion");
         try {
-            switch (accion) {
-                case "crear" -> {
-                    MateriaPrima m = leerMaterial(req);
-                    almacen().crearMaterial(m, usuario(req));
-                    exito(req, "Material " + m.getId() + " registrado correctamente");
-                }
-                case "editar" -> {
-                    MateriaPrima m = leerMaterial(req);
-                    almacen().actualizarMaterial(m, usuario(req));
-                    exito(req, "Material " + m.getId() + " actualizado correctamente");
-                }
-                case "reabastecer" -> {
-                    double cantidad = Double.parseDouble(param(req, "cantidad"));
-                    almacen().reabastecer(param(req, "id"), cantidad, usuario(req));
-                    exito(req, "Stock reabastecido correctamente");
-                }
-                case "eliminar" -> {
-                    almacen().eliminarMaterial(param(req, "id"), usuario(req));
-                    exito(req, "Material eliminado del inventario");
-                }
-                default -> falla(req, "Acción no válida");
+            if (accion.equals("crear")) {
+                MateriaPrima m = leerMaterial(req);
+                almacen().crearMaterial(m, usuario(req));
+                exito(req, "Material " + m.getId() + " registrado correctamente");
+            } else if (accion.equals("editar")) {
+                MateriaPrima m = leerMaterial(req);
+                almacen().actualizarMaterial(m, usuario(req));
+                exito(req, "Material " + m.getId() + " actualizado correctamente");
+            } else if (accion.equals("reabastecer")) {
+                double cantidad = Double.parseDouble(param(req, "cantidad"));
+                almacen().reabastecer(param(req, "id"), cantidad, usuario(req));
+                exito(req, "Stock reabastecido correctamente");
+            } else if (accion.equals("eliminar")) {
+                almacen().eliminarMaterial(param(req, "id"), usuario(req));
+                exito(req, "Material eliminado del inventario");
+            } else {
+                falla(req, "Acción no válida");
             }
         } catch (NumberFormatException e) {
             falla(req, "Verifica que los campos numéricos contengan números válidos");
@@ -65,7 +60,9 @@ public class MateriaPrimaServlet extends BaseServlet {
         try {
             m.setStockMinimo(Double.parseDouble(param(req, "stockMinimo")));
             String cantidad = param(req, "cantidadDisponible");
-            m.setCantidadDisponible(cantidad.isEmpty() ? 0 : Double.parseDouble(cantidad));
+            if (!cantidad.isEmpty()) {
+                m.setCantidadDisponible(Double.parseDouble(cantidad));
+            }
         } catch (NumberFormatException e) {
             throw new NegocioException("Verifica que las cantidades sean números válidos");
         }

@@ -32,7 +32,10 @@ public class AutenticacionFilter implements Filter {
         }
 
         HttpSession sesion = req.getSession(false);
-        Usuario usuario = sesion == null ? null : (Usuario) sesion.getAttribute("usuario");
+        Usuario usuario = null;
+        if (sesion != null) {
+            usuario = (Usuario) sesion.getAttribute("usuario");
+        }
         if (usuario == null) {
             resp.sendRedirect(req.getContextPath() + "/login");
             return;

@@ -1,7 +1,9 @@
 package com.proyecto.servicio;
 
-import com.proyecto.estructuras.ColaAlertas;
-import com.proyecto.estructuras.ListaCronologica;
+import com.proyecto.estructuras.Cola;
+import com.proyecto.estructuras.ListaSimple;
+import com.proyecto.estructuras.Nodo;
+import com.proyecto.estructuras.Pila;
 import com.proyecto.modelo.Alerta;
 import com.proyecto.modelo.DetalleVenta;
 import com.proyecto.modelo.FilaReporte;
@@ -14,115 +16,134 @@ import com.proyecto.modelo.Venta;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.TreeSet;
 
 public class Almacen {
 
-    public static final List<String> TALLAS = List.of("S", "M", "L", "Ajustable");
-    public static final List<String> DISENOS = List.of("Clásico", "Trenzado", "Con dije");
-    public static final List<String> CATEGORIAS = List.of("Piedra/Cuenta", "Hilo/Elástico", "Dije/Herraje", "Empaque");
-    public static final List<String> UNIDADES = List.of("piezas", "gramos", "metros");
-    public static final List<String> METODOS_PAGO = List.of("Efectivo", "Tarjeta", "Transferencia");
+    private String[] tallas = {"S", "M", "L", "Ajustable"};
+    private String[] disenos = {"Clásico", "Trenzado", "Con dije"};
+    private String[] categorias = {"Piedra/Cuenta", "Hilo/Elástico", "Dije/Herraje", "Empaque"};
+    private String[] unidades = {"piezas", "gramos", "metros"};
+    private String[] metodosPago = {"Efectivo", "Tarjeta", "Transferencia"};
 
-    private static final Almacen INSTANCIA = new Almacen();
-
-    public static Almacen obtener() {
-        return INSTANCIA;
-    }
-
-    private final List<Usuario> usuarios = new ArrayList<>();
-    private final List<Pulsera> pulseras = new ArrayList<>();
-    private final List<MateriaPrima> materiales = new ArrayList<>();
-    private final ListaCronologica<Venta> ventas = new ListaCronologica<>();
-    private final ListaCronologica<Movimiento> bitacora = new ListaCronologica<>();
-    private final ColaAlertas alertas = new ColaAlertas();
+    private ListaSimple<Usuario> usuarios = new ListaSimple<>();
+    private ListaSimple<Pulsera> pulseras = new ListaSimple<>();
+    private ListaSimple<MateriaPrima> materiales = new ListaSimple<>();
+    private Pila<Venta> ventas = new Pila<>();
+    private Pila<Movimiento> bitacora = new Pila<>();
+    private Cola<Alerta> alertas = new Cola<>();
+    private Algoritmos algoritmos = new Algoritmos();
     private int contadorVentas = 0;
 
-    private Almacen() {
+    public Almacen() {
         cargarDatosIniciales();
     }
 
-    public synchronized Usuario autenticar(String correo, String password) {
-        for (Usuario u : usuarios) {
+    public String[] getTallas() {
+        return tallas;
+    }
+
+    public String[] getDisenos() {
+        return disenos;
+    }
+
+    public String[] getCategorias() {
+        return categorias;
+    }
+
+    public String[] getUnidades() {
+        return unidades;
+    }
+
+    public String[] getMetodosPago() {
+        return metodosPago;
+    }
+
+    public Usuario autenticar(String correo, String password) {
+        Nodo<Usuario> actual = usuarios.inicio;
+        while (actual != null) {
+            Usuario u = actual.dato;
             if (u.getCorreo().equalsIgnoreCase(correo) && u.getPassword().equals(password)) {
                 return u;
             }
+            actual = actual.siguiente;
         }
         return null;
     }
 
-    public synchronized List<Pulsera> listarPulseras() {
-        return new ArrayList<>(pulseras);
-    }
-
-    public synchronized List<Pulsera> pulserasDisponibles() {
-        List<Pulsera> resultado = new ArrayList<>();
-        for (Pulsera p : pulseras) {
-            if (p.getStockActual() > 0) {
-                resultado.add(p);
+    public Object[] pulserasDisponibles() {
+        ListaSimple<Pulsera> resultado = new ListaSimple<>();
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            if (actual.dato.getStockActual() > 0) {
+                resultado.insertarFinal(actual.dato);
             }
+            actual = actual.siguiente;
         }
-        return resultado;
+        return resultado.aArreglo();
     }
 
-    public synchronized List<Pulsera> recientes(int limite) {
-        List<Pulsera> resultado = new ArrayList<>();
-        for (int i = pulseras.size() - 1; i >= 0 && resultado.size() < limite; i--) {
-            resultado.add(pulseras.get(i));
-        }
-        return resultado;
+    public Object[] recientes(int limite) {
+        return pulseras.aArreglo(limite);
     }
 
-    public synchronized List<String> piedras() {
-        TreeSet<String> conjunto = new TreeSet<>();
-        for (Pulsera p : pulseras) {
-            conjunto.add(p.getTipoPiedra());
+    public Object[] piedras() {
+        ListaSimple<String> resultado = new ListaSimple<>();
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            if (!resultado.buscar(actual.dato.getTipoPiedra())) {
+                resultado.insertarFinal(actual.dato.getTipoPiedra());
+            }
+            actual = actual.siguiente;
         }
-        return new ArrayList<>(conjunto);
+        return resultado.aArreglo();
     }
 
-    public synchronized List<Pulsera> filtrarPulseras(String texto, String piedra, String talla, String estado) {
+    public Pulsera[] filtrarPulseras(String texto, String piedra, String talla, String estado, String orden) {
         String q = minusculas(texto);
-        List<Pulsera> resultado = new ArrayList<>();
-        for (Pulsera p : pulseras) {
+        ListaSimple<Pulsera> resultado = new ListaSimple<>();
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            Pulsera p = actual.dato;
             boolean coincideTexto = q.isEmpty()
                     || p.getCodigo().toLowerCase().contains(q)
                     || p.getNombre().toLowerCase().contains(q)
                     || p.getTipoPiedra().toLowerCase().contains(q)
                     || p.getDiseno().toLowerCase().contains(q);
-            if (!coincideTexto) {
-                continue;
+            boolean coincidePiedra = vacio(piedra) || p.getTipoPiedra().equals(piedra);
+            boolean coincideTalla = vacio(talla) || p.getTalla().equals(talla);
+            boolean coincideEstado = vacio(estado) || p.getEstado().equals(estado);
+            if (coincideTexto && coincidePiedra && coincideTalla && coincideEstado) {
+                resultado.insertarFinal(p);
             }
-            if (!vacio(piedra) && !p.getTipoPiedra().equals(piedra)) {
-                continue;
-            }
-            if (!vacio(talla) && !p.getTalla().equals(talla)) {
-                continue;
-            }
-            if (!vacio(estado) && !p.getEstado().equals(estado)) {
-                continue;
-            }
-            resultado.add(p);
+            actual = actual.siguiente;
         }
-        return resultado;
+        Pulsera[] arreglo = convertirPulseras(resultado);
+        algoritmos.ordenarPulseras(arreglo, orden);
+        return arreglo;
     }
 
-    public synchronized Pulsera buscarPulsera(String codigo) {
-        for (Pulsera p : pulseras) {
-            if (p.getCodigo().equals(codigo)) {
-                return p;
+    public Pulsera buscarPulseraBinaria(String codigo) {
+        Pulsera[] arreglo = convertirPulseras(pulseras);
+        algoritmos.ordenarPulseras(arreglo, "codigo");
+        int posicion = algoritmos.busquedaBinaria(arreglo, codigo);
+        if (posicion == -1) {
+            return null;
+        }
+        return arreglo[posicion];
+    }
+
+    public Pulsera buscarPulsera(String codigo) {
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            if (actual.dato.getCodigo().equals(codigo)) {
+                return actual.dato;
             }
+            actual = actual.siguiente;
         }
         return null;
     }
 
-    public synchronized void crearPulsera(Pulsera nueva, Usuario usuario) throws NegocioException {
+    public void crearPulsera(Pulsera nueva, Usuario usuario) throws NegocioException {
         validarPulsera(nueva);
         if (nueva.getStockActual() < 0) {
             throw new NegocioException("Las existencias iniciales no pueden ser negativas");
@@ -132,14 +153,14 @@ public class Almacen {
         } else if (buscarPulsera(nueva.getCodigo()) != null) {
             throw new NegocioException("Ya existe una pulsera con el código " + nueva.getCodigo());
         }
-        pulseras.add(nueva);
+        pulseras.insertarInicio(nueva);
         if (nueva.getStockActual() > 0) {
             registrar("Entrada", "Pulsera", nueva.getCodigo(), "Alta con existencias iniciales", nueva.getStockActual(), usuario);
         }
-        revisarAlertaPulsera(nueva);
+        actualizarAlertas();
     }
 
-    public synchronized void actualizarPulsera(Pulsera datos, Usuario usuario) throws NegocioException {
+    public void actualizarPulsera(Pulsera datos, Usuario usuario) throws NegocioException {
         Pulsera p = buscarPulsera(datos.getCodigo());
         if (p == null) {
             throw new NegocioException("La pulsera no existe");
@@ -153,20 +174,20 @@ public class Almacen {
         p.setPrecioVenta(datos.getPrecioVenta());
         p.setStockMinimo(datos.getStockMinimo());
         p.setReceta(datos.getReceta());
-        revisarAlertaPulsera(p);
+        actualizarAlertas();
     }
 
-    public synchronized void eliminarPulsera(String codigo, Usuario usuario) throws NegocioException {
+    public void eliminarPulsera(String codigo, Usuario usuario) throws NegocioException {
         Pulsera p = buscarPulsera(codigo);
         if (p == null) {
             throw new NegocioException("La pulsera no existe");
         }
-        pulseras.remove(p);
-        alertas.retirar("Pulsera", codigo);
+        pulseras.eliminar(p);
         registrar("Salida", "Pulsera", codigo, "Baja de pulsera del catálogo", p.getStockActual(), usuario);
+        actualizarAlertas();
     }
 
-    public synchronized void producir(String codigo, int cantidad, Usuario usuario) throws NegocioException {
+    public void producir(String codigo, int cantidad, Usuario usuario) throws NegocioException {
         Pulsera p = buscarPulsera(codigo);
         if (p == null) {
             throw new NegocioException("La pulsera no existe");
@@ -174,64 +195,63 @@ public class Almacen {
         if (cantidad <= 0) {
             throw new NegocioException("La cantidad a producir debe ser mayor a cero");
         }
-        for (Insumo i : p.getReceta()) {
-            MateriaPrima m = buscarMaterial(i.getIdMaterial());
+        Nodo<Insumo> actual = p.getReceta().inicio;
+        while (actual != null) {
+            MateriaPrima m = buscarMaterial(actual.dato.getIdMaterial());
             if (m == null) {
-                throw new NegocioException("El material " + i.getIdMaterial() + " de la receta ya no existe");
+                throw new NegocioException("El material " + actual.dato.getIdMaterial() + " de la receta ya no existe");
             }
-            double requerido = i.getCantidadRequerida() * cantidad;
+            double requerido = actual.dato.getCantidadRequerida() * cantidad;
             if (m.getCantidadDisponible() < requerido) {
                 throw new NegocioException("Materia prima insuficiente: " + m.getNombre() + " (requiere "
-                        + Util.numero(requerido) + " y hay " + m.getCantidadTexto() + " " + m.getUnidadMedida() + ")");
+                        + numero(requerido) + " y hay " + numero(m.getCantidadDisponible()) + " " + m.getUnidadMedida() + ")");
             }
+            actual = actual.siguiente;
         }
-        for (Insumo i : p.getReceta()) {
-            MateriaPrima m = buscarMaterial(i.getIdMaterial());
-            double requerido = i.getCantidadRequerida() * cantidad;
-            m.setCantidadDisponible(Util.redondear(m.getCantidadDisponible() - requerido));
+        actual = p.getReceta().inicio;
+        while (actual != null) {
+            MateriaPrima m = buscarMaterial(actual.dato.getIdMaterial());
+            double requerido = actual.dato.getCantidadRequerida() * cantidad;
+            m.setCantidadDisponible(redondear(m.getCantidadDisponible() - requerido));
             registrar("Salida", "Materia prima", m.getId(), "Consumo por producción de " + p.getNombre(), requerido, usuario);
-            revisarAlertaMaterial(m);
+            actual = actual.siguiente;
         }
         p.setStockActual(p.getStockActual() + cantidad);
         registrar("Entrada", "Pulsera", p.getCodigo(), "Producción de " + p.getNombre(), cantidad, usuario);
-        revisarAlertaPulsera(p);
+        actualizarAlertas();
     }
 
-    public synchronized List<MateriaPrima> listarMateriales() {
-        return new ArrayList<>(materiales);
-    }
-
-    public synchronized List<MateriaPrima> filtrarMateriales(String texto, String categoria, String unidad) {
+    public Object[] filtrarMateriales(String texto, String categoria, String unidad) {
         String q = minusculas(texto);
-        List<MateriaPrima> resultado = new ArrayList<>();
-        for (MateriaPrima m : materiales) {
+        ListaSimple<MateriaPrima> resultado = new ListaSimple<>();
+        Nodo<MateriaPrima> actual = materiales.inicio;
+        while (actual != null) {
+            MateriaPrima m = actual.dato;
             boolean coincideTexto = q.isEmpty()
                     || m.getId().toLowerCase().contains(q)
                     || m.getNombre().toLowerCase().contains(q);
-            if (!coincideTexto) {
-                continue;
+            boolean coincideCategoria = vacio(categoria) || m.getCategoria().equals(categoria);
+            boolean coincideUnidad = vacio(unidad) || m.getUnidadMedida().equals(unidad);
+            if (coincideTexto && coincideCategoria && coincideUnidad) {
+                resultado.insertarFinal(m);
             }
-            if (!vacio(categoria) && !m.getCategoria().equals(categoria)) {
-                continue;
-            }
-            if (!vacio(unidad) && !m.getUnidadMedida().equals(unidad)) {
-                continue;
-            }
-            resultado.add(m);
+            actual = actual.siguiente;
         }
-        return resultado;
+        return resultado.aArreglo();
     }
 
-    public synchronized MateriaPrima buscarMaterial(String id) {
-        for (MateriaPrima m : materiales) {
-            if (m.getId().equals(id)) {
-                return m;
+    public MateriaPrima buscarMaterial(String id) {
+        Nodo<MateriaPrima> actual = materiales.inicio;
+        while (actual != null) {
+            if (actual.dato.getId().equals(id)) {
+                return actual.dato;
             }
+            actual = actual.siguiente;
         }
         return null;
     }
 
-    public synchronized void crearMaterial(MateriaPrima nuevo, Usuario usuario) throws NegocioException {
+    public void crearMaterial(MateriaPrima nuevo, Usuario usuario) throws NegocioException {
         validarMaterial(nuevo);
         if (nuevo.getCantidadDisponible() < 0) {
             throw new NegocioException("La cantidad inicial no puede ser negativa");
@@ -241,14 +261,14 @@ public class Almacen {
         } else if (buscarMaterial(nuevo.getId()) != null) {
             throw new NegocioException("Ya existe un material con el ID " + nuevo.getId());
         }
-        materiales.add(nuevo);
+        materiales.insertarFinal(nuevo);
         if (nuevo.getCantidadDisponible() > 0) {
             registrar("Entrada", "Materia prima", nuevo.getId(), "Alta con existencias iniciales", nuevo.getCantidadDisponible(), usuario);
         }
-        revisarAlertaMaterial(nuevo);
+        actualizarAlertas();
     }
 
-    public synchronized void actualizarMaterial(MateriaPrima datos, Usuario usuario) throws NegocioException {
+    public void actualizarMaterial(MateriaPrima datos, Usuario usuario) throws NegocioException {
         MateriaPrima m = buscarMaterial(datos.getId());
         if (m == null) {
             throw new NegocioException("El material no existe");
@@ -258,27 +278,31 @@ public class Almacen {
         m.setCategoria(datos.getCategoria());
         m.setUnidadMedida(datos.getUnidadMedida());
         m.setStockMinimo(datos.getStockMinimo());
-        revisarAlertaMaterial(m);
+        actualizarAlertas();
     }
 
-    public synchronized void eliminarMaterial(String id, Usuario usuario) throws NegocioException {
+    public void eliminarMaterial(String id, Usuario usuario) throws NegocioException {
         MateriaPrima m = buscarMaterial(id);
         if (m == null) {
             throw new NegocioException("El material no existe");
         }
-        for (Pulsera p : pulseras) {
-            for (Insumo i : p.getReceta()) {
-                if (i.getIdMaterial().equals(id)) {
-                    throw new NegocioException("No se puede eliminar: lo usa la receta de " + p.getNombre());
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            Nodo<Insumo> insumo = actual.dato.getReceta().inicio;
+            while (insumo != null) {
+                if (insumo.dato.getIdMaterial().equals(id)) {
+                    throw new NegocioException("No se puede eliminar: lo usa la receta de " + actual.dato.getNombre());
                 }
+                insumo = insumo.siguiente;
             }
+            actual = actual.siguiente;
         }
-        materiales.remove(m);
-        alertas.retirar("Materia prima", id);
+        materiales.eliminar(m);
         registrar("Salida", "Materia prima", id, "Baja de material", m.getCantidadDisponible(), usuario);
+        actualizarAlertas();
     }
 
-    public synchronized void reabastecer(String id, double cantidad, Usuario usuario) throws NegocioException {
+    public void reabastecer(String id, double cantidad, Usuario usuario) throws NegocioException {
         MateriaPrima m = buscarMaterial(id);
         if (m == null) {
             throw new NegocioException("El material no existe");
@@ -286,163 +310,280 @@ public class Almacen {
         if (cantidad <= 0) {
             throw new NegocioException("La cantidad debe ser mayor a cero");
         }
-        m.setCantidadDisponible(Util.redondear(m.getCantidadDisponible() + cantidad));
+        m.setCantidadDisponible(redondear(m.getCantidadDisponible() + cantidad));
         registrar("Entrada", "Materia prima", id, "Reabastecimiento / compra a proveedor", cantidad, usuario);
-        revisarAlertaMaterial(m);
+        actualizarAlertas();
     }
 
-    public synchronized Venta registrarVenta(Map<String, Integer> items, String metodoPago, Usuario usuario) throws NegocioException {
-        if (items.isEmpty()) {
+    public Venta registrarVenta(String[] codigos, int[] cantidades, String metodoPago, Usuario usuario) throws NegocioException {
+        if (codigos.length == 0) {
             throw new NegocioException("Agrega al menos una pulsera a la venta");
         }
-        if (!METODOS_PAGO.contains(metodoPago)) {
+        if (!contiene(metodosPago, metodoPago)) {
             throw new NegocioException("Selecciona un método de pago válido");
         }
-        List<DetalleVenta> detalles = new ArrayList<>();
-        for (Map.Entry<String, Integer> e : items.entrySet()) {
-            Pulsera p = buscarPulsera(e.getKey());
+        ListaSimple<DetalleVenta> detalles = new ListaSimple<>();
+        int i = 0;
+        while (i < codigos.length) {
+            Pulsera p = buscarPulsera(codigos[i]);
             if (p == null) {
-                throw new NegocioException("La pulsera " + e.getKey() + " no existe");
+                throw new NegocioException("La pulsera " + codigos[i] + " no existe");
             }
-            int cantidad = e.getValue();
-            if (cantidad <= 0) {
+            if (cantidades[i] <= 0) {
                 throw new NegocioException("La cantidad de " + p.getNombre() + " debe ser mayor a cero");
             }
-            if (p.getStockActual() < cantidad) {
-                throw new NegocioException("Stock insuficiente de " + p.getNombre() + ": disponible "
-                        + p.getStockActual() + ", solicitado " + cantidad);
+            DetalleVenta detalle = buscarDetalle(detalles, p.getCodigo());
+            int pedido = cantidades[i];
+            if (detalle != null) {
+                pedido = pedido + detalle.getCantidad();
             }
-            detalles.add(new DetalleVenta(p.getCodigo(), p.getNombre(), p.getTipoPiedra(), cantidad, p.getPrecioVenta()));
+            if (p.getStockActual() < pedido) {
+                throw new NegocioException("Stock insuficiente de " + p.getNombre() + ": disponible "
+                        + p.getStockActual() + ", solicitado " + pedido);
+            }
+            if (detalle == null) {
+                detalles.insertarFinal(new DetalleVenta(p.getCodigo(), p.getNombre(), p.getTipoPiedra(), cantidades[i], p.getPrecioVenta()));
+            } else {
+                detalle.sumarCantidad(cantidades[i]);
+            }
+            i++;
         }
         Venta venta = new Venta(siguienteIdVenta(), LocalDateTime.now(), detalles, metodoPago, usuario.getId());
-        for (DetalleVenta d : detalles) {
-            Pulsera p = buscarPulsera(d.getCodigoPulsera());
-            p.setStockActual(p.getStockActual() - d.getCantidad());
-            registrar("Salida", "Pulsera", p.getCodigo(), "Venta " + venta.getId(), d.getCantidad(), usuario);
-            revisarAlertaPulsera(p);
+        Nodo<DetalleVenta> actual = detalles.inicio;
+        while (actual != null) {
+            Pulsera p = buscarPulsera(actual.dato.getCodigoPulsera());
+            p.setStockActual(p.getStockActual() - actual.dato.getCantidad());
+            registrar("Salida", "Pulsera", p.getCodigo(), "Venta " + venta.getId(), actual.dato.getCantidad(), usuario);
+            actual = actual.siguiente;
         }
-        ventas.agregar(venta);
+        ventas.push(venta);
+        actualizarAlertas();
         return venta;
     }
 
-    public synchronized List<Venta> listarVentas() {
-        return new ArrayList<>(ventas.listar());
+    public Object[] listarVentas() {
+        return ventas.aArreglo();
     }
 
-    public synchronized int totalPiezas() {
+    public int totalPiezas() {
         int suma = 0;
-        for (Pulsera p : pulseras) {
-            suma += p.getStockActual();
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            suma = suma + actual.dato.getStockActual();
+            actual = actual.siguiente;
         }
         return suma;
     }
 
-    public synchronized double valorInventario() {
+    public double valorInventario() {
         double suma = 0;
-        for (Pulsera p : pulseras) {
-            suma += p.getPrecioVenta() * p.getStockActual();
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            suma = suma + actual.dato.getPrecioVenta() * actual.dato.getStockActual();
+            actual = actual.siguiente;
         }
         return suma;
     }
 
-    public synchronized double ventasDelDia() {
+    public double ventasDelDia() {
         LocalDate hoy = LocalDate.now();
         double suma = 0;
-        for (Venta v : ventas.listar()) {
-            if (v.getFecha().toLocalDate().equals(hoy)) {
-                suma += v.getTotal();
+        Nodo<Venta> actual = ventas.cima;
+        while (actual != null) {
+            if (actual.dato.getFecha().toLocalDate().equals(hoy)) {
+                suma = suma + actual.dato.getTotal();
             }
+            actual = actual.siguiente;
         }
         return suma;
     }
 
-    public synchronized double ingresosTotales() {
+    public double ingresosTotales() {
         double suma = 0;
-        for (Venta v : ventas.listar()) {
-            suma += v.getTotal();
+        Nodo<Venta> actual = ventas.cima;
+        while (actual != null) {
+            suma = suma + actual.dato.getTotal();
+            actual = actual.siguiente;
         }
         return suma;
     }
 
-    public synchronized int numeroVentas() {
+    public int numeroVentas() {
         return ventas.tamanio();
     }
 
-    public synchronized double ticketPromedio() {
-        return ventas.estaVacia() ? 0 : ingresosTotales() / ventas.tamanio();
+    public double ticketPromedio() {
+        if (ventas.estaVacia()) {
+            return 0;
+        }
+        return ingresosTotales() / ventas.tamanio();
     }
 
-    public synchronized int cantidadAlertas() {
+    public int cantidadAlertas() {
         return alertas.tamanio();
     }
 
-    public synchronized List<Alerta> listarAlertas() {
-        return alertas.listar();
+    public Object[] listarAlertas() {
+        return alertas.aArreglo();
     }
 
-    public synchronized List<Movimiento> ultimosMovimientos(int limite) {
-        return bitacora.primeros(limite);
-    }
-
-    public synchronized List<FilaReporte> topPulseras(int dias, int limite) {
-        Map<String, FilaReporte> mapa = new LinkedHashMap<>();
-        for (Venta v : ventasPeriodo(dias)) {
-            for (DetalleVenta d : v.getDetalles()) {
-                FilaReporte fila = mapa.computeIfAbsent(d.getCodigoPulsera(),
-                        k -> new FilaReporte(d.getNombrePulsera(), d.getCodigoPulsera()));
-                fila.acumular(d.getCantidad(), d.getSubtotal());
-            }
+    public Alerta siguienteAlerta() {
+        if (alertas.estaVacia()) {
+            return null;
         }
-        List<FilaReporte> lista = new ArrayList<>(mapa.values());
-        lista.sort(Comparator.comparingInt(FilaReporte::getUnidades).reversed()
-                .thenComparing(Comparator.comparingDouble(FilaReporte::getMonto).reversed()));
-        return new ArrayList<>(lista.subList(0, Math.min(limite, lista.size())));
+        return alertas.peek();
     }
 
-    public synchronized List<FilaReporte> ventasPorPiedra(int dias) {
-        Map<String, FilaReporte> mapa = new LinkedHashMap<>();
+    public Object[] ultimosMovimientos(int limite) {
+        return bitacora.aArreglo(limite);
+    }
+
+    public FilaReporte[] topPulseras(int dias, int limite) {
+        ListaSimple<FilaReporte> filas = new ListaSimple<>();
+        Nodo<Venta> venta = ventas.cima;
+        while (venta != null) {
+            if (dentroDelPeriodo(venta.dato, dias)) {
+                Nodo<DetalleVenta> detalle = venta.dato.getDetalles().inicio;
+                while (detalle != null) {
+                    FilaReporte fila = buscarFila(filas, detalle.dato.getNombrePulsera(), detalle.dato.getCodigoPulsera());
+                    if (fila == null) {
+                        fila = new FilaReporte(detalle.dato.getNombrePulsera(), detalle.dato.getCodigoPulsera());
+                        filas.insertarFinal(fila);
+                    }
+                    fila.acumular(detalle.dato.getCantidad(), detalle.dato.getSubtotal());
+                    detalle = detalle.siguiente;
+                }
+            }
+            venta = venta.siguiente;
+        }
+        FilaReporte[] arreglo = convertirFilas(filas);
+        algoritmos.ordenarFilas(arreglo, "unidades");
+        int tamanio = arreglo.length;
+        if (limite < tamanio) {
+            tamanio = limite;
+        }
+        FilaReporte[] top = new FilaReporte[tamanio];
+        int i = 0;
+        while (i < tamanio) {
+            top[i] = arreglo[i];
+            i++;
+        }
+        return top;
+    }
+
+    public FilaReporte[] ventasPorPiedra(int dias) {
+        ListaSimple<FilaReporte> filas = new ListaSimple<>();
         double total = 0;
-        for (Venta v : ventasPeriodo(dias)) {
-            for (DetalleVenta d : v.getDetalles()) {
-                FilaReporte fila = mapa.computeIfAbsent(d.getTipoPiedra(), k -> new FilaReporte(k, ""));
-                fila.acumular(d.getCantidad(), d.getSubtotal());
-                total += d.getSubtotal();
+        Nodo<Venta> venta = ventas.cima;
+        while (venta != null) {
+            if (dentroDelPeriodo(venta.dato, dias)) {
+                Nodo<DetalleVenta> detalle = venta.dato.getDetalles().inicio;
+                while (detalle != null) {
+                    FilaReporte fila = buscarFila(filas, detalle.dato.getTipoPiedra(), "");
+                    if (fila == null) {
+                        fila = new FilaReporte(detalle.dato.getTipoPiedra(), "");
+                        filas.insertarFinal(fila);
+                    }
+                    fila.acumular(detalle.dato.getCantidad(), detalle.dato.getSubtotal());
+                    total = total + detalle.dato.getSubtotal();
+                    detalle = detalle.siguiente;
+                }
             }
+            venta = venta.siguiente;
         }
-        List<FilaReporte> lista = new ArrayList<>(mapa.values());
-        for (FilaReporte f : lista) {
-            f.setPorcentaje(total == 0 ? 0 : f.getMonto() * 100 / total);
-        }
-        lista.sort(Comparator.comparingDouble(FilaReporte::getMonto).reversed());
-        return lista;
+        FilaReporte[] arreglo = convertirFilas(filas);
+        calcularPorcentajes(arreglo, total);
+        algoritmos.ordenarFilas(arreglo, "monto");
+        return arreglo;
     }
 
-    public synchronized List<FilaReporte> valuacionInventario() {
-        Map<String, FilaReporte> mapa = new TreeMap<>();
+    public FilaReporte[] valuacionInventario() {
+        ListaSimple<FilaReporte> filas = new ListaSimple<>();
         double total = 0;
-        for (Pulsera p : pulseras) {
-            if (p.getStockActual() <= 0) {
-                continue;
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            Pulsera p = actual.dato;
+            if (p.getStockActual() > 0) {
+                FilaReporte fila = buscarFila(filas, p.getTipoPiedra(), p.getTalla());
+                if (fila == null) {
+                    fila = new FilaReporte(p.getTipoPiedra(), p.getTalla());
+                    filas.insertarFinal(fila);
+                }
+                double valor = p.getPrecioVenta() * p.getStockActual();
+                fila.acumular(p.getStockActual(), valor);
+                total = total + valor;
             }
-            String clave = p.getTipoPiedra() + "|" + p.getTalla();
-            FilaReporte fila = mapa.computeIfAbsent(clave, k -> new FilaReporte(p.getTipoPiedra(), p.getTalla()));
-            double valor = p.getPrecioVenta() * p.getStockActual();
-            fila.acumular(p.getStockActual(), valor);
-            total += valor;
+            actual = actual.siguiente;
         }
-        List<FilaReporte> lista = new ArrayList<>(mapa.values());
-        for (FilaReporte f : lista) {
-            f.setPorcentaje(total == 0 ? 0 : f.getMonto() * 100 / total);
-        }
-        return lista;
+        FilaReporte[] arreglo = convertirFilas(filas);
+        calcularPorcentajes(arreglo, total);
+        algoritmos.ordenarFilas(arreglo, "monto");
+        return arreglo;
     }
 
-    private List<Venta> ventasPeriodo(int dias) {
+    private void calcularPorcentajes(FilaReporte[] filas, double total) {
+        int i = 0;
+        while (i < filas.length) {
+            if (total == 0) {
+                filas[i].setPorcentaje(0);
+            } else {
+                filas[i].setPorcentaje(filas[i].getMonto() * 100 / total);
+            }
+            i++;
+        }
+    }
+
+    private FilaReporte buscarFila(ListaSimple<FilaReporte> filas, String etiqueta, String extra) {
+        Nodo<FilaReporte> actual = filas.inicio;
+        while (actual != null) {
+            if (actual.dato.getEtiqueta().equals(etiqueta) && actual.dato.getExtra().equals(extra)) {
+                return actual.dato;
+            }
+            actual = actual.siguiente;
+        }
+        return null;
+    }
+
+    private DetalleVenta buscarDetalle(ListaSimple<DetalleVenta> detalles, String codigo) {
+        Nodo<DetalleVenta> actual = detalles.inicio;
+        while (actual != null) {
+            if (actual.dato.getCodigoPulsera().equals(codigo)) {
+                return actual.dato;
+            }
+            actual = actual.siguiente;
+        }
+        return null;
+    }
+
+    private boolean dentroDelPeriodo(Venta venta, int dias) {
         if (dias <= 0) {
-            return new ArrayList<>(ventas.listar());
+            return true;
         }
-        LocalDateTime limite = LocalDateTime.now().minusDays(dias);
-        return ventas.filtrar(v -> v.getFecha().isAfter(limite));
+        return venta.getFecha().isAfter(LocalDateTime.now().minusDays(dias));
+    }
+
+    private Pulsera[] convertirPulseras(ListaSimple<Pulsera> lista) {
+        Pulsera[] arreglo = new Pulsera[lista.tamanio()];
+        Nodo<Pulsera> actual = lista.inicio;
+        int i = 0;
+        while (actual != null) {
+            arreglo[i] = actual.dato;
+            actual = actual.siguiente;
+            i++;
+        }
+        return arreglo;
+    }
+
+    private FilaReporte[] convertirFilas(ListaSimple<FilaReporte> lista) {
+        FilaReporte[] arreglo = new FilaReporte[lista.tamanio()];
+        Nodo<FilaReporte> actual = lista.inicio;
+        int i = 0;
+        while (actual != null) {
+            arreglo[i] = actual.dato;
+            actual = actual.siguiente;
+            i++;
+        }
+        return arreglo;
     }
 
     private void validarPulsera(Pulsera p) throws NegocioException {
@@ -452,16 +593,18 @@ public class Almacen {
         if (vacio(p.getTipoPiedra())) {
             throw new NegocioException("El tipo de piedra es obligatorio");
         }
-        if (!TALLAS.contains(p.getTalla())) {
+        if (!contiene(tallas, p.getTalla())) {
             throw new NegocioException("Selecciona una talla válida");
         }
         if (p.getPrecioVenta() < 0 || p.getStockMinimo() < 0) {
             throw new NegocioException("El precio y el stock mínimo no pueden ser negativos");
         }
-        for (Insumo i : p.getReceta()) {
-            if (buscarMaterial(i.getIdMaterial()) == null) {
-                throw new NegocioException("La receta usa un material que no existe: " + i.getIdMaterial());
+        Nodo<Insumo> actual = p.getReceta().inicio;
+        while (actual != null) {
+            if (buscarMaterial(actual.dato.getIdMaterial()) == null) {
+                throw new NegocioException("La receta usa un material que no existe: " + actual.dato.getIdMaterial());
             }
+            actual = actual.siguiente;
         }
     }
 
@@ -469,10 +612,10 @@ public class Almacen {
         if (vacio(m.getNombre())) {
             throw new NegocioException("El nombre del insumo es obligatorio");
         }
-        if (!CATEGORIAS.contains(m.getCategoria())) {
+        if (!contiene(categorias, m.getCategoria())) {
             throw new NegocioException("Selecciona una categoría válida");
         }
-        if (!UNIDADES.contains(m.getUnidadMedida())) {
+        if (!contiene(unidades, m.getUnidadMedida())) {
             throw new NegocioException("Selecciona una unidad de medida válida");
         }
         if (m.getStockMinimo() < 0) {
@@ -480,19 +623,23 @@ public class Almacen {
         }
     }
 
-    private void revisarAlertaPulsera(Pulsera p) {
-        if (p.isBajo()) {
-            alertas.encolar(new Alerta("Pulsera", p.getCodigo(), p.getNombre(), p.getStockActual(), p.getStockMinimo()));
-        } else {
-            alertas.retirar("Pulsera", p.getCodigo());
+    private void actualizarAlertas() {
+        alertas = new Cola<>();
+        Nodo<Pulsera> pulsera = pulseras.inicio;
+        while (pulsera != null) {
+            Pulsera p = pulsera.dato;
+            if (p.isBajo()) {
+                alertas.encolar(new Alerta("Pulsera", p.getCodigo(), p.getNombre(), p.getStockActual(), p.getStockMinimo()));
+            }
+            pulsera = pulsera.siguiente;
         }
-    }
-
-    private void revisarAlertaMaterial(MateriaPrima m) {
-        if (m.isBajo()) {
-            alertas.encolar(new Alerta("Materia prima", m.getId(), m.getNombre(), m.getCantidadDisponible(), m.getStockMinimo()));
-        } else {
-            alertas.retirar("Materia prima", m.getId());
+        Nodo<MateriaPrima> material = materiales.inicio;
+        while (material != null) {
+            MateriaPrima m = material.dato;
+            if (m.isBajo()) {
+                alertas.encolar(new Alerta("Materia prima", m.getId(), m.getNombre(), m.getCantidadDisponible(), m.getStockMinimo()));
+            }
+            material = material.siguiente;
         }
     }
 
@@ -502,11 +649,11 @@ public class Almacen {
 
     private void registrar(LocalDateTime fecha, String tipo, String categoria, String referencia,
                            String detalle, double cantidad, String usuario) {
-        bitacora.agregar(new Movimiento(fecha, tipo, categoria, referencia, detalle, cantidad, usuario));
+        bitacora.push(new Movimiento(fecha, tipo, categoria, referencia, detalle, cantidad, usuario));
     }
 
     private String siguienteCodigoPulsera() {
-        int n = pulseras.size() + 1;
+        int n = pulseras.tamanio() + 1;
         while (buscarPulsera(String.format("%03d", n)) != null) {
             n++;
         }
@@ -514,7 +661,7 @@ public class Almacen {
     }
 
     private String siguienteIdMaterial() {
-        int n = materiales.size() + 1;
+        int n = materiales.tamanio() + 1;
         while (buscarMaterial(String.format("MP-%02d", n)) != null) {
             n++;
         }
@@ -526,64 +673,127 @@ public class Almacen {
         return String.format("V-%03d", contadorVentas);
     }
 
+    private boolean contiene(String[] opciones, String valor) {
+        int i = 0;
+        while (i < opciones.length) {
+            if (opciones[i].equals(valor)) {
+                return true;
+            }
+            i++;
+        }
+        return false;
+    }
+
     private boolean vacio(String texto) {
         return texto == null || texto.isBlank();
     }
 
     private String minusculas(String texto) {
-        return texto == null ? "" : texto.trim().toLowerCase();
+        if (texto == null) {
+            return "";
+        }
+        return texto.trim().toLowerCase();
+    }
+
+    private double redondear(double valor) {
+        return Math.round(valor * 100) / 100.0;
+    }
+
+    private String numero(double valor) {
+        if (valor == (int) valor) {
+            return String.valueOf((int) valor);
+        }
+        return String.valueOf(redondear(valor));
     }
 
     private void cargarDatosIniciales() {
         Usuario admin = new Usuario("U-01", "Administrador", "admin@stockstone.com", "admin123", "Administrador");
         Usuario vendedor = new Usuario("U-02", "Vendedor", "vendedor@stockstone.com", "vendedor123", "Vendedor");
-        usuarios.add(admin);
-        usuarios.add(vendedor);
+        usuarios.insertarFinal(admin);
+        usuarios.insertarFinal(vendedor);
 
-        materiales.add(material("MP-01", "Cuenta Ónix Mate 8mm", "Piedra/Cuenta", 500, "piezas", 100));
-        materiales.add(material("MP-02", "Cuenta Obsidiana 8mm", "Piedra/Cuenta", 400, "piezas", 100));
-        materiales.add(material("MP-03", "Cuenta Cuarzo Rosa 8mm", "Piedra/Cuenta", 90, "piezas", 100));
-        materiales.add(material("MP-04", "Cuenta Amatista 8mm", "Piedra/Cuenta", 300, "piezas", 100));
-        materiales.add(material("MP-05", "Cuenta Ágata 8mm", "Piedra/Cuenta", 250, "piezas", 80));
-        materiales.add(material("MP-06", "Hilo elástico 0.8mm", "Hilo/Elástico", 60, "metros", 15));
-        materiales.add(material("MP-07", "Dije plata", "Dije/Herraje", 18, "piezas", 10));
-        materiales.add(material("MP-08", "Bolsa de empaque", "Empaque", 40, "piezas", 20));
+        materiales.insertarFinal(material("MP-01", "Cuenta Ónix Mate 8mm", "Piedra/Cuenta", 500, "piezas", 100));
+        materiales.insertarFinal(material("MP-02", "Cuenta Obsidiana 8mm", "Piedra/Cuenta", 400, "piezas", 100));
+        materiales.insertarFinal(material("MP-03", "Cuenta Cuarzo Rosa 8mm", "Piedra/Cuenta", 90, "piezas", 100));
+        materiales.insertarFinal(material("MP-04", "Cuenta Amatista 8mm", "Piedra/Cuenta", 300, "piezas", 100));
+        materiales.insertarFinal(material("MP-05", "Cuenta Ágata 8mm", "Piedra/Cuenta", 250, "piezas", 80));
+        materiales.insertarFinal(material("MP-06", "Hilo elástico 0.8mm", "Hilo/Elástico", 60, "metros", 15));
+        materiales.insertarFinal(material("MP-07", "Dije plata", "Dije/Herraje", 18, "piezas", 10));
+        materiales.insertarFinal(material("MP-08", "Bolsa de empaque", "Empaque", 40, "piezas", 20));
 
-        pulseras.add(pulsera("001", "Pulsera Energía Oscura", "Ónix mate", "Clásico", "M",
-                "Ónix mate de 8mm con elástico reforzado", 350, 12, 5, "MP-01:21, MP-06:0.5"));
-        pulseras.add(pulsera("002", "Pulsera Noche Profunda", "Obsidiana", "Trenzado", "L",
-                "Obsidiana con acabado trenzado", 420, 8, 4, "MP-02:23, MP-06:0.5"));
-        pulseras.add(pulsera("003", "Pulsera Amor Suave", "Cuarzo rosa", "Clásico", "S",
-                "Cuarzo rosa para uso diario", 380, 3, 5, "MP-03:19, MP-06:0.5"));
-        pulseras.add(pulsera("004", "Pulsera Calma Violeta", "Amatista", "Con dije", "M",
-                "Amatista con dije de plata", 450, 10, 4, "MP-04:21, MP-07:1, MP-06:0.5"));
-        pulseras.add(pulsera("005", "Pulsera Tierra Viva", "Ágata", "Clásico", "L",
-                "Ágata natural en tonos tierra", 390, 15, 5, "MP-05:23, MP-06:0.5"));
-        pulseras.add(pulsera("006", "Pulsera Sombra Mate", "Ónix mate", "Con dije", "L",
-                "Ónix mate con dije de plata", 410, 0, 3, "MP-01:23, MP-07:1, MP-06:0.5"));
-        pulseras.add(pulsera("007", "Pulsera Aurora", "Cuarzo rosa", "Ajustable", "Ajustable",
-                "Cuarzo rosa con cierre ajustable", 360, 9, 4, "MP-03:20, MP-06:0.5"));
-        pulseras.add(pulsera("008", "Pulsera Eclipse", "Obsidiana", "Trenzado", "M",
-                "Obsidiana trenzada talla mediana", 400, 7, 4, "MP-02:21, MP-06:0.5"));
+        Pulsera p1 = pulsera("001", "Pulsera Energía Oscura", "Ónix mate", "Clásico", "M",
+                "Ónix mate de 8mm con elástico reforzado", 350, 12, 5);
+        p1.agregarInsumo("MP-01", 21);
+        p1.agregarInsumo("MP-06", 0.5);
+        pulseras.insertarInicio(p1);
 
-        for (Pulsera p : pulseras) {
-            revisarAlertaPulsera(p);
-        }
-        for (MateriaPrima m : materiales) {
-            revisarAlertaMaterial(m);
-        }
+        Pulsera p2 = pulsera("002", "Pulsera Noche Profunda", "Obsidiana", "Trenzado", "L",
+                "Obsidiana con acabado trenzado", 420, 8, 4);
+        p2.agregarInsumo("MP-02", 23);
+        p2.agregarInsumo("MP-06", 0.5);
+        pulseras.insertarInicio(p2);
+
+        Pulsera p3 = pulsera("003", "Pulsera Amor Suave", "Cuarzo rosa", "Clásico", "S",
+                "Cuarzo rosa para uso diario", 380, 3, 5);
+        p3.agregarInsumo("MP-03", 19);
+        p3.agregarInsumo("MP-06", 0.5);
+        pulseras.insertarInicio(p3);
+
+        Pulsera p4 = pulsera("004", "Pulsera Calma Violeta", "Amatista", "Con dije", "M",
+                "Amatista con dije de plata", 450, 10, 4);
+        p4.agregarInsumo("MP-04", 21);
+        p4.agregarInsumo("MP-07", 1);
+        p4.agregarInsumo("MP-06", 0.5);
+        pulseras.insertarInicio(p4);
+
+        Pulsera p5 = pulsera("005", "Pulsera Tierra Viva", "Ágata", "Clásico", "L",
+                "Ágata natural en tonos tierra", 390, 15, 5);
+        p5.agregarInsumo("MP-05", 23);
+        p5.agregarInsumo("MP-06", 0.5);
+        pulseras.insertarInicio(p5);
+
+        Pulsera p6 = pulsera("006", "Pulsera Sombra Mate", "Ónix mate", "Con dije", "L",
+                "Ónix mate con dije de plata", 410, 0, 3);
+        p6.agregarInsumo("MP-01", 23);
+        p6.agregarInsumo("MP-07", 1);
+        p6.agregarInsumo("MP-06", 0.5);
+        pulseras.insertarInicio(p6);
+
+        Pulsera p7 = pulsera("007", "Pulsera Aurora", "Cuarzo rosa", "Ajustable", "Ajustable",
+                "Cuarzo rosa con cierre ajustable", 360, 9, 4);
+        p7.agregarInsumo("MP-03", 20);
+        p7.agregarInsumo("MP-06", 0.5);
+        pulseras.insertarInicio(p7);
+
+        Pulsera p8 = pulsera("008", "Pulsera Eclipse", "Obsidiana", "Trenzado", "M",
+                "Obsidiana trenzada talla mediana", 400, 7, 4);
+        p8.agregarInsumo("MP-02", 21);
+        p8.agregarInsumo("MP-06", 0.5);
+        pulseras.insertarInicio(p8);
 
         LocalDateTime ahora = LocalDateTime.now();
-        semillaVenta(ahora.minusDays(25).withHour(11).withMinute(20), "Efectivo", vendedor, "001:2", "003:1");
-        semillaVenta(ahora.minusDays(18).withHour(16).withMinute(5), "Tarjeta", admin, "004:1", "005:2");
-        semillaVenta(ahora.minusDays(12).withHour(12).withMinute(40), "Transferencia", vendedor, "002:1", "007:2");
-        semillaVenta(ahora.minusDays(9).withHour(10).withMinute(15), "Efectivo", vendedor, "001:3");
-        semillaVenta(ahora.minusDays(6).withHour(17).withMinute(30), "Tarjeta", admin, "005:1", "008:1", "006:2");
-        semillaVenta(ahora.minusDays(4).withHour(13).withMinute(10), "Efectivo", vendedor, "003:2", "007:1");
-        semillaVenta(ahora.minusDays(2).withHour(15).withMinute(45), "Efectivo", vendedor, "001:2", "004:2");
-        semillaVenta(ahora.minusDays(1).withHour(11).withMinute(0), "Tarjeta", admin, "002:2", "008:1");
-        semillaVenta(ahora.minusMinutes(40), "Efectivo", vendedor, "001:1", "005:1");
-        semillaVenta(ahora.minusMinutes(10), "Tarjeta", admin, "004:1", "007:1");
+        semillaVenta(ahora.minusDays(25).withHour(11).withMinute(20), "Efectivo", vendedor,
+                new String[]{"001", "003"}, new int[]{2, 1});
+        semillaVenta(ahora.minusDays(18).withHour(16).withMinute(5), "Tarjeta", admin,
+                new String[]{"004", "005"}, new int[]{1, 2});
+        semillaVenta(ahora.minusDays(12).withHour(12).withMinute(40), "Transferencia", vendedor,
+                new String[]{"002", "007"}, new int[]{1, 2});
+        semillaVenta(ahora.minusDays(9).withHour(10).withMinute(15), "Efectivo", vendedor,
+                new String[]{"001"}, new int[]{3});
+        semillaVenta(ahora.minusDays(6).withHour(17).withMinute(30), "Tarjeta", admin,
+                new String[]{"005", "008", "006"}, new int[]{1, 1, 2});
+        semillaVenta(ahora.minusDays(4).withHour(13).withMinute(10), "Efectivo", vendedor,
+                new String[]{"003", "007"}, new int[]{2, 1});
+        semillaVenta(ahora.minusDays(2).withHour(15).withMinute(45), "Efectivo", vendedor,
+                new String[]{"001", "004"}, new int[]{2, 2});
+        semillaVenta(ahora.minusDays(1).withHour(11).withMinute(0), "Tarjeta", admin,
+                new String[]{"002", "008"}, new int[]{2, 1});
+        semillaVenta(ahora.minusMinutes(40), "Efectivo", vendedor,
+                new String[]{"001", "005"}, new int[]{1, 1});
+        semillaVenta(ahora.minusMinutes(10), "Tarjeta", admin,
+                new String[]{"004", "007"}, new int[]{1, 1});
+
+        actualizarAlertas();
     }
 
     private MateriaPrima material(String id, String nombre, String categoria, double cantidad, String unidad, double minimo) {
@@ -598,7 +808,7 @@ public class Almacen {
     }
 
     private Pulsera pulsera(String codigo, String nombre, String piedra, String diseno, String talla,
-                            String descripcion, double precio, int stock, int minimo, String receta) {
+                            String descripcion, double precio, int stock, int minimo) {
         Pulsera p = new Pulsera();
         p.setCodigo(codigo);
         p.setNombre(nombre);
@@ -609,26 +819,23 @@ public class Almacen {
         p.setPrecioVenta(precio);
         p.setStockActual(stock);
         p.setStockMinimo(minimo);
-        try {
-            p.setReceta(Util.leerReceta(receta));
-        } catch (NegocioException e) {
-            throw new IllegalStateException(e.getMessage());
-        }
         return p;
     }
 
-    private void semillaVenta(LocalDateTime fecha, String metodo, Usuario vendedor, String... items) {
-        List<DetalleVenta> detalles = new ArrayList<>();
-        for (String par : items) {
-            String[] partes = par.split(":");
-            Pulsera p = buscarPulsera(partes[0]);
-            detalles.add(new DetalleVenta(p.getCodigo(), p.getNombre(), p.getTipoPiedra(),
-                    Integer.parseInt(partes[1]), p.getPrecioVenta()));
+    private void semillaVenta(LocalDateTime fecha, String metodo, Usuario vendedor, String[] codigos, int[] cantidades) {
+        ListaSimple<DetalleVenta> detalles = new ListaSimple<>();
+        int i = 0;
+        while (i < codigos.length) {
+            Pulsera p = buscarPulsera(codigos[i]);
+            detalles.insertarFinal(new DetalleVenta(p.getCodigo(), p.getNombre(), p.getTipoPiedra(), cantidades[i], p.getPrecioVenta()));
+            i++;
         }
         Venta venta = new Venta(siguienteIdVenta(), fecha, detalles, metodo, vendedor.getId());
-        ventas.agregar(venta);
-        for (DetalleVenta d : detalles) {
-            registrar(fecha, "Salida", "Pulsera", d.getCodigoPulsera(), "Venta " + venta.getId(), d.getCantidad(), vendedor.getNombre());
+        ventas.push(venta);
+        Nodo<DetalleVenta> actual = detalles.inicio;
+        while (actual != null) {
+            registrar(fecha, "Salida", "Pulsera", actual.dato.getCodigoPulsera(), "Venta " + venta.getId(), actual.dato.getCantidad(), vendedor.getNombre());
+            actual = actual.siguiente;
         }
     }
 }

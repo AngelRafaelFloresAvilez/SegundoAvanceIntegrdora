@@ -40,7 +40,7 @@
                 <td><c:out value="${m.id}"/></td>
                 <td><c:out value="${m.nombre}"/></td>
                 <td><c:out value="${m.categoria}"/></td>
-                <td>${m.cantidadTexto}</td>
+                <td><fmt:formatNumber value="${m.cantidadDisponible}" maxFractionDigits="2"/></td>
                 <td><c:out value="${m.unidadMedida}"/></td>
                 <td><span class="badge ${m.claseEstado}">${m.estado}</span></td>
                 <td>
@@ -50,7 +50,7 @@
                                 data-nombre="<c:out value='${m.nombre}'/>"
                                 data-categoria="<c:out value='${m.categoria}'/>"
                                 data-unidad="<c:out value='${m.unidadMedida}'/>"
-                                data-minimo="${m.minimoTexto}"
+                                data-minimo="${m.stockMinimo}"
                                 onclick="editarMaterial(this)">✎</button>
                         <button type="button" class="icono-btn" title="Reabastecer stock"
                                 data-id="<c:out value='${m.id}'/>"

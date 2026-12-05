@@ -1,7 +1,7 @@
 package com.proyecto.modelo;
 
-import java.util.ArrayList;
-import java.util.List;
+import com.proyecto.estructuras.ListaSimple;
+import com.proyecto.estructuras.Nodo;
 
 public class Pulsera {
 
@@ -14,7 +14,7 @@ public class Pulsera {
     private double precioVenta;
     private int stockActual;
     private int stockMinimo;
-    private List<Insumo> receta = new ArrayList<>();
+    private ListaSimple<Insumo> receta = new ListaSimple<>();
 
     public String getCodigo() {
         return codigo;
@@ -88,11 +88,11 @@ public class Pulsera {
         this.stockMinimo = stockMinimo;
     }
 
-    public List<Insumo> getReceta() {
+    public ListaSimple<Insumo> getReceta() {
         return receta;
     }
 
-    public void setReceta(List<Insumo> receta) {
+    public void setReceta(ListaSimple<Insumo> receta) {
         this.receta = receta;
     }
 
@@ -120,14 +120,20 @@ public class Pulsera {
         return "verde";
     }
 
+    public void agregarInsumo(String idMaterial, double cantidad) {
+        receta.insertarFinal(new Insumo(idMaterial, cantidad));
+    }
+
     public String getRecetaTexto() {
-        StringBuilder sb = new StringBuilder();
-        for (Insumo i : receta) {
-            if (sb.length() > 0) {
-                sb.append(", ");
+        String texto = "";
+        Nodo<Insumo> actual = receta.inicio;
+        while (actual != null) {
+            if (!texto.isEmpty()) {
+                texto = texto + ", ";
             }
-            sb.append(i.getTexto());
+            texto = texto + actual.dato.getTexto();
+            actual = actual.siguiente;
         }
-        return sb.toString();
+        return texto;
     }
 }

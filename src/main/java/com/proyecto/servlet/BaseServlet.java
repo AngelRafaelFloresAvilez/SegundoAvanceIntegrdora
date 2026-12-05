@@ -13,12 +13,15 @@ import java.io.IOException;
 public abstract class BaseServlet extends HttpServlet {
 
     protected Almacen almacen() {
-        return Almacen.obtener();
+        return (Almacen) getServletContext().getAttribute("almacen");
     }
 
     protected Usuario usuario(HttpServletRequest req) {
         HttpSession sesion = req.getSession(false);
-        return sesion == null ? null : (Usuario) sesion.getAttribute("usuario");
+        if (sesion == null) {
+            return null;
+        }
+        return (Usuario) sesion.getAttribute("usuario");
     }
 
     protected boolean esAdmin(HttpServletRequest req) {
@@ -28,7 +31,10 @@ public abstract class BaseServlet extends HttpServlet {
 
     protected String param(HttpServletRequest req, String nombre) {
         String valor = req.getParameter(nombre);
-        return valor == null ? "" : valor.trim();
+        if (valor == null) {
+            return "";
+        }
+        return valor.trim();
     }
 
     protected void exito(HttpServletRequest req, String mensaje) {

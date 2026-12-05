@@ -2,12 +2,12 @@ package com.proyecto.modelo;
 
 public class DetalleVenta {
 
-    private final String codigoPulsera;
-    private final String nombrePulsera;
-    private final String tipoPiedra;
-    private final int cantidad;
-    private final double precioUnitario;
-    private final double subtotal;
+    private String codigoPulsera;
+    private String nombrePulsera;
+    private String tipoPiedra;
+    private int cantidad;
+    private double precioUnitario;
+    private double subtotal;
 
     public DetalleVenta(String codigoPulsera, String nombrePulsera, String tipoPiedra, int cantidad, double precioUnitario) {
         this.codigoPulsera = codigoPulsera;
@@ -16,6 +16,11 @@ public class DetalleVenta {
         this.cantidad = cantidad;
         this.precioUnitario = precioUnitario;
         this.subtotal = cantidad * precioUnitario;
+    }
+
+    public void sumarCantidad(int extra) {
+        cantidad = cantidad + extra;
+        subtotal = cantidad * precioUnitario;
     }
 
     public String getCodigoPulsera() {

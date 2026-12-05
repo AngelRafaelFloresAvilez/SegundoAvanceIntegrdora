@@ -1,11 +1,9 @@
 package com.proyecto.modelo;
 
-import com.proyecto.servicio.Util;
-
 public class Insumo {
 
-    private final String idMaterial;
-    private final double cantidadRequerida;
+    private String idMaterial;
+    private double cantidadRequerida;
 
     public Insumo(String idMaterial, double cantidadRequerida) {
         this.idMaterial = idMaterial;
@@ -21,6 +19,9 @@ public class Insumo {
     }
 
     public String getTexto() {
-        return idMaterial + ":" + Util.numero(cantidadRequerida);
+        if (cantidadRequerida == (int) cantidadRequerida) {
+            return idMaterial + ":" + (int) cantidadRequerida;
+        }
+        return idMaterial + ":" + cantidadRequerida;
     }
 }

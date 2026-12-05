@@ -27,12 +27,21 @@
         <option value="Stock bajo" ${param.estado == 'Stock bajo' ? 'selected' : ''}>Stock bajo</option>
         <option value="Agotado" ${param.estado == 'Agotado' ? 'selected' : ''}>Agotado</option>
     </select>
+    <select name="orden" onchange="this.form.submit()">
+        <option value="codigo" ${param.orden == 'codigo' ? 'selected' : ''}>Ordenar: Código</option>
+        <option value="nombre" ${param.orden == 'nombre' ? 'selected' : ''}>Ordenar: Nombre</option>
+        <option value="precio" ${param.orden == 'precio' ? 'selected' : ''}>Ordenar: Precio</option>
+        <option value="stock" ${param.orden == 'stock' ? 'selected' : ''}>Ordenar: Stock</option>
+    </select>
+    <input type="search" name="buscarCodigo" placeholder="Código exacto" value="<c:out value='${param.buscarCodigo}'/>">
     <button type="submit" class="btn claro">Buscar</button>
     <span class="espacio"></span>
     <c:if test="${usuario.admin}">
         <button type="button" class="btn" onclick="nuevaPulsera()">+ Nueva pulsera</button>
     </c:if>
 </form>
+
+<c:if test="${not empty resultadoBusqueda}"><div class="alerta info"><c:out value="${resultadoBusqueda}"/></div></c:if>
 
 <div class="tarjeta">
     <table>

@@ -27,7 +27,10 @@ public class LoginServlet extends BaseServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         String correo = param(req, "correo");
-        String password = req.getParameter("password") == null ? "" : req.getParameter("password");
+        String password = req.getParameter("password");
+        if (password == null) {
+            password = "";
+        }
         Usuario usuario = almacen().autenticar(correo, password);
         if (usuario == null) {
             req.setAttribute("error", "Correo o contraseña incorrectos");

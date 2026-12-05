@@ -84,12 +84,15 @@
                     <td>${st.count}</td>
                     <td>${a.tipo}</td>
                     <td><c:out value="${a.id} - ${a.nombre}"/></td>
-                    <td><span class="badge ${a.clase}">${a.actualTexto} / ${a.minimoTexto}</span></td>
+                    <td><span class="badge ${a.clase}"><fmt:formatNumber value="${a.actual}" maxFractionDigits="2"/> / <fmt:formatNumber value="${a.minimo}" maxFractionDigits="2"/></span></td>
                 </tr>
             </c:forEach>
             <c:if test="${empty criticos}"><tr><td colspan="4" class="vacio">No hay elementos con stock bajo</td></tr></c:if>
             </tbody>
         </table>
+        <c:if test="${not empty siguienteAlerta}">
+            <div class="pie-tabla">Siguiente en atender: <strong><c:out value="${siguienteAlerta.id} - ${siguienteAlerta.nombre}"/></strong></div>
+        </c:if>
     </div>
 </div>
 
@@ -104,7 +107,7 @@
                 <td>${m.tipo}</td>
                 <td>${m.categoria}</td>
                 <td><c:out value="${m.referencia}"/></td>
-                <td>${m.cantidadTexto}</td>
+                <td><fmt:formatNumber value="${m.cantidad}" maxFractionDigits="2"/></td>
                 <td><c:out value="${m.detalle}"/></td>
                 <td><c:out value="${m.usuario}"/></td>
             </tr>
