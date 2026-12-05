@@ -149,3 +149,10 @@ function mostrarPassword() {
     var campo = document.getElementById('password');
     campo.type = campo.type === 'password' ? 'text' : 'password';
 }
+
+document.addEventListener('click', function (e) {
+    var panel = document.querySelector('.notificaciones');
+    if (panel && !panel.contains(e.target)) {
+        panel.removeAttribute('open');
+    }
+});

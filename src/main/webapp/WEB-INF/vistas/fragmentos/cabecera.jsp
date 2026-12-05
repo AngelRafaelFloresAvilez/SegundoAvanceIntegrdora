@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <!DOCTYPE html>
 <html lang="es">
@@ -31,14 +32,28 @@
     </aside>
     <div class="principal">
         <header class="topbar">
-            <c:choose>
-                <c:when test="${usuario.admin}">
-                    <a class="campana" href="${ctx}/reportes" title="Alertas de stock bajo">🔔<c:if test="${totalAlertas > 0}"><span class="contador">${totalAlertas}</span></c:if></a>
-                </c:when>
-                <c:otherwise>
-                    <a class="campana" href="${ctx}/pulseras?estado=Stock+bajo" title="Pulseras con stock bajo">🔔<c:if test="${totalAlertas > 0}"><span class="contador">${totalAlertas}</span></c:if></a>
-                </c:otherwise>
-            </c:choose>
+            <details class="notificaciones">
+                <summary class="campana" title="Notificaciones">🔔<c:if test="${totalAlertas > 0}"><span class="contador">${totalAlertas}</span></c:if></summary>
+                <div class="panel-notificaciones">
+                    <h3>Notificaciones</h3>
+                    <div class="grupo-notif">Stock bajo (${totalAlertas})</div>
+                    <c:forEach var="a" items="${alertasPanel}">
+                        <div class="item-notif">
+                            <span class="badge ${a.clase}"><fmt:formatNumber value="${a.actual}" maxFractionDigits="2"/> / <fmt:formatNumber value="${a.minimo}" maxFractionDigits="2"/></span>
+                            <div><strong><c:out value="${a.nombre}"/></strong><small>${a.tipo} · ${a.id}</small></div>
+                        </div>
+                    </c:forEach>
+                    <c:if test="${empty alertasPanel}"><div class="vacio-notif">No hay elementos con stock bajo</div></c:if>
+                    <div class="grupo-notif">Últimos movimientos</div>
+                    <c:forEach var="m" items="${movimientosPanel}">
+                        <div class="item-notif">
+                            <span class="badge ${m.tipo == 'Entrada' ? 'verde' : 'ambar'}">${m.tipo}</span>
+                            <div><strong><c:out value="${m.detalle}"/></strong><small>${m.fechaTexto} · <c:out value="${m.usuario}"/></small></div>
+                        </div>
+                    </c:forEach>
+                    <c:if test="${empty movimientosPanel}"><div class="vacio-notif">Aún no hay movimientos</div></c:if>
+                </div>
+            </details>
             <details class="menu-usuario">
                 <summary>
                     <span class="avatar">${fn:toUpperCase(fn:substring(usuario.nombre, 0, 1))}</span>

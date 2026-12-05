@@ -59,6 +59,8 @@ public abstract class BaseServlet extends HttpServlet {
         req.setAttribute("ctx", req.getContextPath());
         req.setAttribute("activo", activo);
         req.setAttribute("totalAlertas", almacen().cantidadAlertas());
+        req.setAttribute("alertasPanel", almacen().listarAlertas());
+        req.setAttribute("movimientosPanel", almacen().ultimosMovimientos(5));
         req.getRequestDispatcher("/WEB-INF/vistas/" + vista + ".jsp").forward(req, resp);
     }
 }

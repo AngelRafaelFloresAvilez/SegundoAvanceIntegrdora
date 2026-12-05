@@ -391,3 +391,26 @@ tbody tr:last-child td { border-bottom: none; }
     .login { flex-direction: column; }
     .campos { grid-template-columns: 1fr; }
 }
+
+.notificaciones { position: relative; }
+.notificaciones summary { list-style: none; cursor: pointer; }
+.notificaciones summary::-webkit-details-marker { display: none; }
+.panel-notificaciones {
+    position: absolute;
+    right: 0;
+    top: 40px;
+    width: 340px;
+    max-height: 460px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    padding: 12px 14px;
+    z-index: 50;
+}
+.panel-notificaciones h3 { font-size: 15px; margin-bottom: 6px; }
+.grupo-notif { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gris); margin: 12px 0 6px; }
+.item-notif { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borde); font-size: 13px; }
+.item-notif small { display: block; color: var(--gris); font-size: 11px; }
+.vacio-notif { color: var(--gris); font-size: 12px; padding: 8px 0; }
