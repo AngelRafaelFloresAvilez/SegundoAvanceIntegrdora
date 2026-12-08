@@ -97,8 +97,9 @@ CREATE TABLE alerta (
 
 -- ------------------------------ Datos ------------------------------
 
-INSERT INTO usuario VALUES ('U-01', 'Administrador', 'admin@stockstone.com', 'admin123', 'Administrador');
-INSERT INTO usuario VALUES ('U-02', 'Vendedor', 'vendedor@stockstone.com', 'vendedor123', 'Vendedor');
+-- Contraseñas cifradas con PBKDF2-SHA256 (clase Contrasenas): admin123 y vendedor123
+INSERT INTO usuario VALUES ('U-01', 'Administrador', 'admin@stockstone.com', 'pbkdf2$120000$vG9SivJtRUGkfJZ8UJT+/Q==$P5jexj5J2EIyEEmOa82zA102L/5DnfwN0Lh0Cy++GAk=', 'Administrador');
+INSERT INTO usuario VALUES ('U-02', 'Vendedor', 'vendedor@stockstone.com', 'pbkdf2$120000$q1aSLPjl8k+BRqKVnKyfOQ==$rDi5r07eBfGAlkACgxw3qw9PSpeDMTv0L6QYUIsF8HE=', 'Vendedor');
 
 INSERT INTO materia_prima VALUES ('MP-01', 1, 'Cuenta Ónix Mate 8mm', 'Piedra/Cuenta', 500, 'piezas', 100);
 INSERT INTO materia_prima VALUES ('MP-02', 2, 'Cuenta Obsidiana 8mm', 'Piedra/Cuenta', 400, 'piezas', 100);

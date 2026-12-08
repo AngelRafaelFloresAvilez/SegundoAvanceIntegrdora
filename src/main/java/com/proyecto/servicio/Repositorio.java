@@ -33,8 +33,18 @@ public class Repositorio {
                 "SELECT id, nombre, correo, password, rol FROM usuario ORDER BY id");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                String guardada = rs.getString(4);
+                if (!Contrasenas.estaCifrada(guardada)) {
+                    // Base de datos creada antes del cifrado: se cifra la contraseña una sola vez
+                    guardada = Contrasenas.cifrar(guardada);
+                    try (PreparedStatement up = c.prepareStatement("UPDATE usuario SET password = ? WHERE id = ?")) {
+                        up.setString(1, guardada);
+                        up.setString(2, rs.getString(1));
+                        up.executeUpdate();
+                    }
+                }
                 usuarios.insertarFinal(new Usuario(rs.getString(1), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getString(5)));
+                        guardada, rs.getString(5)));
             }
         }
     }

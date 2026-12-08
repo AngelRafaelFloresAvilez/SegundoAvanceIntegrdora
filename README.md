@@ -88,9 +88,16 @@ src/main/webapp
 ## Reglas de negocio implementadas
 
 - Venta: valida `stockActual >= cantidad` por pulsera; si no alcanza, bloquea la venta con mensaje. Si alcanza, descuenta, guarda la venta y registra la bitácora.
-- Producción: si la pulsera tiene receta (`MP-01:21, MP-06:0.5`), verifica y descuenta materia prima; si falta, no hace nada y avisa cuál.
+- Producción: la pulsera debe tener receta (`MP-01:21, MP-06:0.5`); verifica y descuenta materia prima, y si falta no hace nada y avisa cuál. Máximo 10,000 piezas por operación.
 - Alertas: cuando `stock <= stockMinimo` (pulsera o insumo) entra al final de la cola de alertas; mientras siga bajo conserva su lugar y, cuando se repone, sale de ella. La más antigua queda al frente ("Siguiente en atender" en Reportes). El contador del Dashboard y de la campana sale de esa cola.
 - Una materia prima usada en una receta no se puede eliminar.
+- Solo se puede dar de baja una pulsera sin stock, o un material sin existencias.
+- No puede haber dos pulseras ni dos materiales con el mismo nombre, ni un material repetido dentro de una receta.
+- Validaciones de captura (en el servidor y en los formularios): precio mayor a 0; números sin NaN/infinito y con máximo 2 decimales;
+  lo que se mide en piezas no admite decimales; largo máximo de cada texto igual al de su columna en Oracle;
+  códigos e ID solo con letras, números y guiones (máximo 10).
+- Contraseñas: se guardan cifradas con PBKDF2-SHA256 y sal aleatoria (clase `Contrasenas`), nunca en texto plano.
+  Si la base se creó antes de este cambio, al arrancar se cifran solas.
 
 ## Estructuras de datos
 

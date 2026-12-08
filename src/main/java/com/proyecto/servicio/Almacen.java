@@ -160,7 +160,7 @@ public class Almacen {
         Nodo<Usuario> actual = usuarios.inicio;
         while (actual != null) {
             Usuario u = actual.dato;
-            if (u.getCorreo().equalsIgnoreCase(correo) && u.getPassword().equals(password)) {
+            if (u.getCorreo().equalsIgnoreCase(correo) && Contrasenas.verificar(password, u.getPassword())) {
                 return u;
             }
             actual = actual.siguiente;
@@ -300,6 +300,10 @@ public class Almacen {
         if (p == null) {
             throw new NegocioException("La pulsera no existe");
         }
+        if (p.getStockActual() > 0) {
+            throw new NegocioException("No se puede eliminar " + p.getNombre() + ": todavía tiene " + p.getStockActual()
+                    + " pieza(s) en stock. Véndelas antes de darla de baja");
+        }
         pulseras.eliminar(p);
         registrar("Salida", "Pulsera", codigo, "Baja de pulsera del catálogo", p.getStockActual(), usuario);
         actualizarAlertas();
@@ -319,6 +323,9 @@ public class Almacen {
         }
         if (cantidad <= 0) {
             throw new NegocioException("La cantidad a producir debe ser mayor a cero");
+        }
+        if (p.getReceta().estaVacia()) {
+            throw new NegocioException("La pulsera " + p.getCodigo() + " no tiene receta: agrégala antes de producir para descontar su materia prima");
         }
         if (cantidad > MAX_PRODUCCION) {
             throw new NegocioException("No se pueden producir más de " + MAX_PRODUCCION + " piezas a la vez");
@@ -459,6 +466,10 @@ public class Almacen {
                 insumo = insumo.siguiente;
             }
             actual = actual.siguiente;
+        }
+        if (m.getCantidadDisponible() > 0) {
+            throw new NegocioException("No se puede eliminar " + m.getNombre() + ": todavía hay "
+                    + numero(m.getCantidadDisponible()) + " " + m.getUnidadMedida() + " en existencia");
         }
         materiales.eliminar(m);
         registrar("Salida", "Materia prima", id, "Baja de material", m.getCantidadDisponible(), usuario);
