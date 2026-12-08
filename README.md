@@ -37,7 +37,7 @@ Al reiniciar Tomcat vuelven al estado inicial, lo que sirve para repetir la demo
 ```
 src/main/java/com/proyecto
   modelo/        Pulsera, MateriaPrima, Venta, DetalleVenta, Usuario, Insumo, Movimiento, Alerta, FilaReporte
-  estructuras/   Nodo, ListaSimple (lista enlazada), Pila y Cola (implementaciones propias)
+  estructuras/   Nodo, ListaSimple (lista enlazada), Pila y Cola (implementaciones propias) + TAD ColaAlertas
   servicio/      Almacen (reglas de negocio y datos), Algoritmos (burbuja y búsqueda binaria), NegocioException
   servlet/       BaseServlet, InicioListener, Login, Logout, Dashboard, Pulseras, MateriaPrima, Ventas, Reportes
   filtro/        AutenticacionFilter (sesión y permisos por rol)
@@ -72,7 +72,7 @@ Todas están implementadas a mano en `com.proyecto.estructuras` con nodos enlaza
 |------------------|-----------------------------------------------|-------------------------------------------------------------|
 | `ListaSimple<T>` | usuarios, pulseras, materia prima y recetas   | Catálogos: recorrer, buscar, insertar y eliminar            |
 | `Pila<T>`        | historial de ventas y bitácora de movimientos | LIFO: lo más reciente queda en la cima y se muestra primero |
-| `Cola<T>`        | alertas de stock bajo                         | FIFO: la alerta más antigua es la primera a atender         |
+| `Cola<T>`        | alertas de stock bajo (dentro del TAD `ColaAlertas`) | FIFO: la alerta más antigua es la primera a atender         |
 
 ## Algoritmos
 
@@ -80,3 +80,10 @@ Todas están implementadas a mano en `com.proyecto.estructuras` con nodos enlaza
 |----------------------|-----------------------------------------------|--------------------------------------------------------------|
 | Ordenamiento burbuja | `Algoritmos.ordenarPulseras` / `ordenarFilas` | Ordenar pulseras (código, nombre, precio, stock) y reportes  |
 | Búsqueda binaria     | `Algoritmos.busquedaBinaria`                  | Buscar una pulsera por código en el arreglo ya ordenado      |
+
+## Tipo Abstracto de Datos (TAD)
+
+`ColaAlertas` (`com.proyecto.estructuras`) es el TAD de las alertas de stock bajo. `Almacen` solo usa sus operaciones
+(`encolar`, `verSiguiente`, `atender`, `retirar`, `contiene`, `listar`, `tamanio`, `estaVacia`); la representación interna,
+una `Cola<Alerta>` propia, queda oculta. `encolar` no repite alertas: si el elemento ya tenía una, actualiza sus cantidades
+y conserva su lugar en la fila.

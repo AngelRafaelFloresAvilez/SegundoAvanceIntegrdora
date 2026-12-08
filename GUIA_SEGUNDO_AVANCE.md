@@ -33,51 +33,45 @@ Hay dos roles: Administrador (acceso total) y Vendedor (consulta pulseras y regi
 
 ## 3. Selección y justificación de las estructuras de datos
 
+Las tres estructuras están **implementadas por el equipo** en el paquete `com.proyecto.estructuras` con nodos enlazados (`Nodo<T>`: un dato y una referencia al siguiente). No se usan las colecciones de Java (`ArrayList`, `LinkedList`, `Queue`).
+
 | Estructura | Qué almacena | Funcionalidades donde se usa | Por qué es adecuada |
 |---|---|---|---|
-| **Lista (`ArrayList`)** | Pulseras, materias primas y usuarios | Inventario de pulseras, materia prima, búsqueda y filtros, login | El catálogo es pequeño, se recorre completo para listar y filtrar, y el acceso por posición y la inserción al final son directos |
-| **Lista enlazada (`LinkedList`)**, dentro del TAD `ListaCronologica` | Ventas realizadas y movimientos de inventario (bitácora) | Historial de ventas, bitácora de movimientos, reportes por periodo | Cada venta nueva es más reciente que todas las anteriores; con `addFirst` se inserta al inicio en O(1) sin desplazar elementos, y el historial queda ordenado del más nuevo al más antiguo |
-| **Cola (`Queue`)**, dentro del TAD `ColaAlertas` | Alertas de stock bajo (pulseras e insumos) | Contador de "Stock bajo" del Dashboard, campana, lista crítica de reabastecimiento | Las alertas se atienden en el orden en que se generaron (FIFO): la más antigua es la primera de la lista. Salen de la cola cuando el producto se repone |
+| **Lista enlazada simple (`ListaSimple<T>`)** | Pulseras, materias primas, usuarios y la receta de cada pulsera | Inventario de pulseras, materia prima, búsqueda y filtros, login, producción | Los catálogos se recorren completos para listar y filtrar; insertar y eliminar no obliga a desplazar elementos como en un arreglo |
+| **Pila (`Pila<T>`)** | Ventas realizadas y movimientos de inventario (bitácora) | Historial de ventas, bitácora de movimientos, panel de notificaciones, reportes por periodo | LIFO: cada venta o movimiento nuevo es el más reciente y queda en la cima (`push` en O(1)); al recorrerla desde la cima el historial sale del más nuevo al más antiguo |
+| **Cola (`Cola<T>`)**, usada por el TAD `ColaAlertas` | Alertas de stock bajo (pulseras e insumos) | Contador de "Stock bajo" del Dashboard, campana, lista crítica de reabastecimiento | FIFO: las alertas se atienden en el orden en que se generaron; la más antigua está al frente. Salen de la cola cuando el producto se repone |
 
-## 4. Tipos Abstractos de Dato (TAD)
+## 4. Tipo Abstracto de Dato (TAD)
 
-### TAD 1: `ListaCronologica<T>`
+### TAD: `ColaAlertas` (`com.proyecto.estructuras.ColaAlertas`)
 
-- **Datos:** secuencia de elementos de tipo T ordenados del más reciente al más antiguo (implementada con `LinkedList<T>`).
-- **Operaciones:**
-
-| Operación | Descripción |
-|---|---|
-| `agregar(T elemento)` | Inserta el elemento al inicio de la lista (el más reciente) |
-| `obtenerUltimo() : T` | Devuelve el más reciente sin quitarlo; `null` si está vacía |
-| `listar() : List<T>` | Devuelve la lista completa, solo lectura |
-| `filtrar(condición) : List<T>` | Devuelve los elementos que cumplen la condición (por ejemplo, ventas de los últimos 7 días) |
-| `primeros(n) : List<T>` | Devuelve los n elementos más recientes |
-| `tamanio() : int` | Cantidad de elementos |
-| `estaVacia() : boolean` | `true` si no hay elementos |
-
-- **Comportamiento esperado:** el orden de inserción se conserva de forma inversa; nunca se borran ni modifican elementos desde fuera (historial de solo escritura). Se usa para `ListaCronologica<Venta>` (historial) y `ListaCronologica<Movimiento>` (bitácora).
-
-### TAD 2: `ColaAlertas`
-
-- **Datos:** cola FIFO de objetos `Alerta` (tipo, id, nombre, existencia actual, mínimo), sin alertas repetidas para el mismo elemento (implementada con `Queue<Alerta>`).
+- **Datos:** cola FIFO de objetos `Alerta` (tipo, id, nombre, existencia actual, mínimo), sin alertas repetidas para el mismo elemento.
+- **Representación interna (oculta):** una `Cola<Alerta>` propia, privada. Quien usa el TAD (`Almacen`) solo conoce las operaciones de abajo y nunca toca los nodos. Internamente, el TAD solo usa las operaciones de la cola (`encolar`, `desencolar`, `peek`): para buscar o actualizar una alerta "rota" la cola completa una vez, de modo que el orden se conserva.
 - **Operaciones:**
 
 | Operación | Descripción |
 |---|---|
 | `encolar(Alerta a)` | Si el elemento no tiene alerta, la agrega al final; si ya la tiene, solo actualiza sus cantidades (conserva su lugar) |
-| `verSiguiente() : Alerta` | Devuelve la alerta del frente sin quitarla |
-| `atender() : Alerta` | Quita y devuelve la alerta del frente |
-| `retirar(tipo, id)` | Quita la alerta de un elemento ya repuesto |
-| `listar() : List<Alerta>` | Copia de las alertas en orden de llegada |
+| `verSiguiente() : Alerta` | Devuelve la alerta del frente sin quitarla; `null` si no hay |
+| `atender() : Alerta` | Quita y devuelve la alerta del frente; `null` si no hay |
+| `retirar(tipo, id)` | Quita la alerta de un elemento ya repuesto o eliminado |
+| `contiene(tipo, id) : boolean` | `true` si el elemento tiene una alerta pendiente |
+| `listar() : Alerta[]` | Copia de las alertas en orden de llegada |
 | `tamanio() : int` | Cantidad de alertas pendientes |
 | `estaVacia() : boolean` | `true` si no hay alertas |
 
-- **Comportamiento esperado:** la primera alerta generada es la primera en la lista. Cada vez que cambia una existencia, el sistema revisa: si `stock <= stockMinimo` se encola; si no, se retira.
+- **Comportamiento esperado:** la primera alerta generada es la primera en la lista. Cada vez que cambia una existencia, el sistema revisa: si `stock <= stockMinimo` se encola; si no, se retira. Si un elemento se elimina del catálogo, su alerta también se retira.
+
+## 4.1 Algoritmos
+
+| Algoritmo | Dónde | Para qué |
+|---|---|---|
+| **Ordenamiento burbuja** | `Algoritmos.ordenarPulseras` y `Algoritmos.ordenarFilas` | Ordenar el inventario por código, nombre, precio o stock, y ordenar los reportes por unidades o monto |
+| **Búsqueda binaria** | `Algoritmos.busquedaBinaria`, llamada desde `Almacen.buscarPulseraBinaria` | Buscar una pulsera por código en la pantalla de Inventario: primero se ordena el arreglo por código y luego se parte a la mitad en cada paso |
 
 ## 5. Funcionalidades en pseudocódigo
 
-### Funcionalidad 1: Registrar venta (ArrayList + LinkedList + Cola)
+### Funcionalidad 1: Registrar venta (ListaSimple + Pila + TAD ColaAlertas)
 
 ```
 FUNCION registrarVenta(items, metodoPago, usuario)
@@ -85,7 +79,7 @@ FUNCION registrarVenta(items, metodoPago, usuario)
     detalles <- lista vacia
 
     PARA CADA (codigo, cantidad) EN items HACER
-        pulsera <- buscarPulsera(codigo)              // recorre el ArrayList de pulseras
+        pulsera <- buscarPulsera(codigo)              // recorre la ListaSimple de pulseras
         SI pulsera = nulo ENTONCES ERROR "La pulsera no existe"
         SI pulsera.stockActual < cantidad ENTONCES
             ERROR "Stock insuficiente: disponible X, solicitado Y"
@@ -97,16 +91,16 @@ FUNCION registrarVenta(items, metodoPago, usuario)
 
     PARA CADA d EN detalles HACER
         pulsera.stockActual <- pulsera.stockActual - d.cantidad
-        bitacora.agregar(Movimiento("Salida", pulsera, d.cantidad))   // LinkedList: addFirst
-        revisarAlertaPulsera(pulsera)                                 // Cola de alertas
+        bitacora.push(Movimiento("Salida", pulsera, d.cantidad))      // Pila: queda en la cima
     FIN PARA
 
-    historialVentas.agregar(venta)                                    // LinkedList: addFirst
+    historialVentas.push(venta)                                       // Pila: la más reciente arriba
+    actualizarAlertas()                                               // TAD ColaAlertas
     RETORNAR venta
 FIN FUNCION
 ```
 
-### Funcionalidad 2: Registrar producción y alertas de stock bajo (ArrayList + LinkedList + Cola)
+### Funcionalidad 2: Registrar producción y alertas de stock bajo (ListaSimple + Pila + TAD ColaAlertas)
 
 ```
 FUNCION producir(codigo, cantidad, usuario)
@@ -114,7 +108,7 @@ FUNCION producir(codigo, cantidad, usuario)
     SI pulsera = nulo O cantidad <= 0 ENTONCES ERROR
 
     PARA CADA insumo EN pulsera.receta HACER                 // primero solo verifica
-        material <- buscarMaterial(insumo.idMaterial)        // recorre el ArrayList de materiales
+        material <- buscarMaterial(insumo.idMaterial)        // recorre la ListaSimple de materiales
         SI material.cantidadDisponible < insumo.cantidad * cantidad ENTONCES
             ERROR "Materia prima insuficiente"
         FIN SI
@@ -122,21 +116,27 @@ FUNCION producir(codigo, cantidad, usuario)
 
     PARA CADA insumo EN pulsera.receta HACER                 // despues descuenta
         material.cantidadDisponible <- material.cantidadDisponible - insumo.cantidad * cantidad
-        bitacora.agregar(Movimiento("Salida", material, ...))
-        revisarAlertaMaterial(material)
+        bitacora.push(Movimiento("Salida", material, ...))
     FIN PARA
 
     pulsera.stockActual <- pulsera.stockActual + cantidad
-    bitacora.agregar(Movimiento("Entrada", pulsera, cantidad))
-    revisarAlertaPulsera(pulsera)
+    bitacora.push(Movimiento("Entrada", pulsera, cantidad))
+    actualizarAlertas()
 FIN FUNCION
 
-FUNCION revisarAlertaPulsera(pulsera)
-    SI pulsera.stockActual <= pulsera.stockMinimo ENTONCES
-        colaAlertas.encolar(Alerta(pulsera))        // al final de la cola si no estaba
-    SINO
-        colaAlertas.retirar("Pulsera", pulsera.codigo)
-    FIN SI
+FUNCION actualizarAlertas()
+    PARA CADA alerta EN colaAlertas.listar() HACER          // elementos eliminados del catálogo
+        SI el elemento de la alerta ya no existe ENTONCES
+            colaAlertas.retirar(alerta.tipo, alerta.id)
+        FIN SI
+    FIN PARA
+    PARA CADA elemento EN pulseras y materiales HACER
+        SI elemento.stock <= elemento.stockMinimo ENTONCES
+            colaAlertas.encolar(Alerta(elemento))       // al final si es nueva; si ya estaba, conserva su lugar
+        SINO
+            colaAlertas.retirar(elemento.tipo, elemento.id)
+        FIN SI
+    FIN PARA
 FIN FUNCION
 ```
 
@@ -146,7 +146,7 @@ FIN FUNCION
 
 # PARTE B. VIDEO (aprox. 5 a 6 minutos)
 
-**Antes de grabar:** reinicia Tomcat para que los datos estén en su estado inicial. Ten abierto en IntelliJ los archivos `ListaCronologica.java`, `ColaAlertas.java` y `Almacen.java`.
+**Antes de grabar:** reinicia Tomcat para que los datos estén en su estado inicial. Ten abierto en IntelliJ los archivos `ListaSimple.java`, `Pila.java`, `Cola.java`, `ColaAlertas.java`, `Algoritmos.java` y `Almacen.java`.
 
 ## Parte 1. Navegación entre pantallas (mínimo 4)
 
@@ -155,7 +155,7 @@ FIN FUNCION
 3. Menú lateral > **Inventario de pulseras:** mostrar filtros (piedra, talla, stock) y la búsqueda.
 4. Menú lateral > **Materia prima:** mostrar la tabla con estados Normal / Stock bajo.
 5. Menú lateral > **Ventas:** mostrar KPIs e historial.
-6. Menú lateral > **Reportes:** mostrar los 4 paneles y, en "Lista crítica de reabastecimiento", el **orden** de las alertas: 1) 003, 2) 006, 3) MP-03.
+6. Menú lateral > **Reportes:** mostrar los 4 paneles y, en "Lista crítica de reabastecimiento", el **orden** de las alertas: 1) 006, 2) 003, 3) MP-03.
 
 Decir al recorrer: "Pasamos de una pantalla a otra desde el menú lateral".
 
@@ -164,9 +164,9 @@ Decir al recorrer: "Pasamos de una pantalla a otra desde el menú lateral".
 **A. Venta bloqueada (validación):**
 Ventas > `+ Registrar venta` > pulsera `003 - Pulsera Amor Suave`, cantidad 99 > Registrar. Debe aparecer: *Stock insuficiente... disponible 3, solicitado 99*. El stock no cambia.
 
-**B. Venta correcta (LinkedList + Cola):**
+**B. Venta correcta (Pila + TAD ColaAlertas):**
 Ventas > `+ Registrar venta` > fila 1: `004 - Pulsera Calma Violeta` x 7; `+ Agregar pulsera`, fila 2: `005 - Pulsera Tierra Viva` x 1; método Efectivo. El total se calcula solo ($3,540.00). Registrar.
-- Resultado: la venta nueva aparece **arriba** del historial (inserción al inicio de la lista enlazada).
+- Resultado: la venta nueva aparece **arriba** del historial (`push`: queda en la cima de la pila).
 - Ir a Inventario de pulseras: la 004 bajó de 10 a 3 (ahora con badge ámbar) y la 005 de 15 a 14.
 - Ir a Reportes: la cola crítica ahora tiene **4** elementos y la 004 quedó **al final** (entró la última). La bitácora muestra las dos salidas.
 
@@ -178,9 +178,10 @@ Inventario de pulseras > botón `+` de la `006 - Pulsera Sombra Mate` > 5 unidad
 
 ## Parte 3. Explicación de la estructura (mostrar el código)
 
-- **`ListaCronologica` (LinkedList):** "Guarda cada venta y cada movimiento. Usamos `addFirst` porque cada registro nuevo es el más reciente; insertar al inicio de una lista enlazada es O(1) y no hay que mover elementos como en un arreglo. Por eso el historial sale ordenado del más nuevo al más antiguo." Mostrar `agregar()` y la llamada en `Almacen.registrarVenta`.
-- **`ColaAlertas` (Queue):** "Guarda las alertas de stock bajo. Es una cola porque se atienden en orden de llegada: la primera que se generó es la primera de la lista. Cuando un producto se repone, la alerta sale de la cola." Mostrar `encolar()`, `retirar()` y `revisarAlertaPulsera` en `Almacen`.
-- **`ArrayList`:** "Guarda los catálogos de pulseras y materia prima, que se recorren completos al listar y filtrar."
+- **`Pila`:** "Guarda cada venta y cada movimiento. Es una pila porque cada registro nuevo es el más reciente: `push` lo pone en la cima en O(1), sin mover elementos como en un arreglo. Al recorrerla desde la cima el historial sale del más nuevo al más antiguo." Mostrar `push()` y la llamada `ventas.push(venta)` en `Almacen.registrarVenta`.
+- **TAD `ColaAlertas` (sobre nuestra `Cola`):** "Guarda las alertas de stock bajo. Es una cola porque se atienden en orden de llegada: la primera que se generó es la primera de la lista. Es un TAD porque `Almacen` solo usa sus operaciones (`encolar`, `retirar`, `verSiguiente`, `listar`) y no sabe cómo está hecha por dentro." Mostrar `ColaAlertas.java` y `actualizarAlertas()` en `Almacen`.
+- **`ListaSimple`:** "Guarda los catálogos de pulseras, materia prima y usuarios, que se recorren completos al listar y filtrar."
+- **Algoritmos:** "En Inventario de pulseras, ordenar por precio o stock usa el ordenamiento burbuja, y buscar por código usa búsqueda binaria." Mostrar `Algoritmos.java`.
 
 ---
 
@@ -190,8 +191,9 @@ Inventario de pulseras > botón `+` de la `006 - Pulsera Sombra Mate` > 5 unidad
 |---|---|
 | Portada con nombres completos | Parte A.1 (verificar nombres) |
 | Nombre y descripción breve | Parte A.2 |
-| Selección y justificación de estructuras (arreglos, listas, pilas o colas) | Parte A.3: lista, lista enlazada y cola |
-| Al menos un TAD | Parte A.4: dos TAD |
+| Selección y justificación de estructuras (arreglos, listas, pilas o colas) | Parte A.3: lista enlazada, pila y cola (implementadas por el equipo) |
+| Al menos un TAD | Parte A.4: TAD `ColaAlertas` |
+| Algoritmo de ordenamiento y búsqueda binaria (integradora final) | Parte A.4.1: burbuja y búsqueda binaria |
 | Al menos dos funcionalidades en pseudocódigo/diagrama | Parte A.5 |
 | Video: navegación entre 4+ pantallas | Video, parte 1: 6 pantallas |
 | Video: operación con estructura, ya implementada, con datos de ejemplo | Video, parte 2: venta, producción y alertas |
