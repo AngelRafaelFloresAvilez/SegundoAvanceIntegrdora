@@ -36,6 +36,13 @@ public class Almacen {
     private Algoritmos algoritmos = new Algoritmos();
     private int contadorVentas = 0;
 
+    // Límites de captura (coinciden con el tamaño de las columnas en Oracle)
+    private static final int MAX_PIEZAS = 1000000;
+    private static final int MAX_PRODUCCION = 10000;
+    private static final double MAX_PRECIO = 1000000;
+    private static final double MAX_CANTIDAD_MATERIAL = 10000000;
+    private static final double MAX_CANTIDAD_RECETA = 100000;
+
     private BaseDatos bd = new BaseDatos();
     private Repositorio repo = new Repositorio();
     // Movimientos de bitácora de la operación en curso que todavía no se guardan en Oracle
@@ -112,7 +119,7 @@ public class Almacen {
     }
 
     /** Deshace la transacción y vuelve a cargar las estructuras desde Oracle para no quedar desincronizado. */
-    private NegocioException falloBaseDatos(Connection c, SQLException error) {
+    private NegocioException falloBaseDatos(Connection c, Exception error) {
         try {
             if (c != null) {
                 c.rollback();
@@ -239,6 +246,11 @@ public class Almacen {
         if (nueva.getStockActual() < 0) {
             throw new NegocioException("Las existencias iniciales no pueden ser negativas");
         }
+        if (nueva.getStockActual() > MAX_PIEZAS) {
+            throw new NegocioException("Las existencias iniciales no pueden pasar de " + MAX_PIEZAS + " piezas");
+        }
+        validarClave(nueva.getCodigo(), "código de la pulsera");
+        validarNombrePulseraLibre(nueva.getNombre(), "");
         if (nueva.getCodigo().isEmpty()) {
             nueva.setCodigo(siguienteCodigoPulsera());
         } else if (buscarPulsera(nueva.getCodigo()) != null) {
@@ -253,7 +265,7 @@ public class Almacen {
         try {
             repo.insertarPulsera(c, nueva);
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
     }
@@ -264,6 +276,7 @@ public class Almacen {
             throw new NegocioException("La pulsera no existe");
         }
         validarPulsera(datos);
+        validarNombrePulseraLibre(datos.getNombre(), p.getCodigo());
         p.setNombre(datos.getNombre());
         p.setTipoPiedra(datos.getTipoPiedra());
         p.setDiseno(datos.getDiseno());
@@ -277,7 +290,7 @@ public class Almacen {
         try {
             repo.actualizarPulsera(c, p);
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
     }
@@ -294,7 +307,7 @@ public class Almacen {
         try {
             repo.eliminarPulsera(c, codigo);
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
     }
@@ -306,6 +319,12 @@ public class Almacen {
         }
         if (cantidad <= 0) {
             throw new NegocioException("La cantidad a producir debe ser mayor a cero");
+        }
+        if (cantidad > MAX_PRODUCCION) {
+            throw new NegocioException("No se pueden producir más de " + MAX_PRODUCCION + " piezas a la vez");
+        }
+        if (p.getStockActual() + cantidad > MAX_PIEZAS) {
+            throw new NegocioException("El stock de una pulsera no puede pasar de " + MAX_PIEZAS + " piezas");
         }
         Nodo<Insumo> actual = p.getReceta().inicio;
         while (actual != null) {
@@ -340,7 +359,7 @@ public class Almacen {
             }
             repo.actualizarStockPulsera(c, p);
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
     }
@@ -377,9 +396,13 @@ public class Almacen {
 
     public synchronized void crearMaterial(MateriaPrima nuevo, Usuario usuario) throws NegocioException {
         validarMaterial(nuevo);
+        validarNumero(nuevo.getCantidadDisponible(), MAX_CANTIDAD_MATERIAL, "La cantidad inicial");
         if (nuevo.getCantidadDisponible() < 0) {
             throw new NegocioException("La cantidad inicial no puede ser negativa");
         }
+        validarPiezas(nuevo.getUnidadMedida(), nuevo.getCantidadDisponible(), "La cantidad inicial");
+        validarClave(nuevo.getId(), "ID del material");
+        validarNombreMaterialLibre(nuevo.getNombre(), "");
         if (nuevo.getId().isEmpty()) {
             nuevo.setId(siguienteIdMaterial());
         } else if (buscarMaterial(nuevo.getId()) != null) {
@@ -394,7 +417,7 @@ public class Almacen {
         try {
             repo.insertarMaterial(c, nuevo);
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
     }
@@ -405,6 +428,8 @@ public class Almacen {
             throw new NegocioException("El material no existe");
         }
         validarMaterial(datos);
+        validarPiezas(datos.getUnidadMedida(), m.getCantidadDisponible(), "La existencia actual (" + numero(m.getCantidadDisponible()) + ")");
+        validarNombreMaterialLibre(datos.getNombre(), m.getId());
         m.setNombre(datos.getNombre());
         m.setCategoria(datos.getCategoria());
         m.setUnidadMedida(datos.getUnidadMedida());
@@ -414,7 +439,7 @@ public class Almacen {
         try {
             repo.actualizarMaterial(c, m);
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
     }
@@ -442,7 +467,7 @@ public class Almacen {
         try {
             repo.eliminarMaterial(c, id);
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
     }
@@ -452,8 +477,13 @@ public class Almacen {
         if (m == null) {
             throw new NegocioException("El material no existe");
         }
+        validarNumero(cantidad, MAX_CANTIDAD_MATERIAL, "La cantidad a reabastecer");
         if (cantidad <= 0) {
             throw new NegocioException("La cantidad debe ser mayor a cero");
+        }
+        validarPiezas(m.getUnidadMedida(), cantidad, "La cantidad a reabastecer");
+        if (m.getCantidadDisponible() + cantidad > MAX_CANTIDAD_MATERIAL) {
+            throw new NegocioException("La existencia de un material no puede pasar de " + numero(MAX_CANTIDAD_MATERIAL));
         }
         m.setCantidadDisponible(redondear(m.getCantidadDisponible() + cantidad));
         registrar("Entrada", "Materia prima", id, "Reabastecimiento / compra a proveedor", cantidad, usuario);
@@ -462,7 +492,7 @@ public class Almacen {
         try {
             repo.actualizarMaterial(c, m);
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
     }
@@ -471,13 +501,19 @@ public class Almacen {
         if (codigos.length == 0) {
             throw new NegocioException("Agrega al menos una pulsera a la venta");
         }
+        if (codigos.length != cantidades.length) {
+            throw new NegocioException("Cada pulsera de la venta necesita su cantidad");
+        }
         if (!contiene(metodosPago, metodoPago)) {
             throw new NegocioException("Selecciona un método de pago válido");
         }
         ListaSimple<DetalleVenta> detalles = new ListaSimple<>();
         int i = 0;
         while (i < codigos.length) {
-            Pulsera p = buscarPulsera(codigos[i]);
+            if (vacio(codigos[i])) {
+                throw new NegocioException("Selecciona una pulsera en cada renglón de la venta");
+            }
+            Pulsera p = buscarPulsera(codigos[i].trim());
             if (p == null) {
                 throw new NegocioException("La pulsera " + codigos[i] + " no existe");
             }
@@ -519,7 +555,7 @@ public class Almacen {
                 actual = actual.siguiente;
             }
             confirmar(c);
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             throw falloBaseDatos(c, e);
         }
         return venta;
@@ -751,19 +787,40 @@ public class Almacen {
         if (vacio(p.getNombre())) {
             throw new NegocioException("El nombre de la pulsera es obligatorio");
         }
+        validarLargo(p.getNombre(), 100, "nombre");
         if (vacio(p.getTipoPiedra())) {
             throw new NegocioException("El tipo de piedra es obligatorio");
         }
+        validarLargo(p.getTipoPiedra(), 50, "tipo de piedra");
+        validarLargo(p.getDiseno(), 30, "diseño");
+        validarLargo(p.getDescripcion(), 400, "descripción");
         if (!contiene(tallas, p.getTalla())) {
             throw new NegocioException("Selecciona una talla válida");
         }
-        if (p.getPrecioVenta() < 0 || p.getStockMinimo() < 0) {
-            throw new NegocioException("El precio y el stock mínimo no pueden ser negativos");
+        validarNumero(p.getPrecioVenta(), MAX_PRECIO, "El precio");
+        if (p.getPrecioVenta() <= 0) {
+            throw new NegocioException("El precio de venta debe ser mayor a cero");
         }
+        if (p.getStockMinimo() < 0) {
+            throw new NegocioException("El stock mínimo no puede ser negativo");
+        }
+        if (p.getStockMinimo() > MAX_PIEZAS) {
+            throw new NegocioException("El stock mínimo no puede pasar de " + MAX_PIEZAS + " piezas");
+        }
+        ListaSimple<String> usados = new ListaSimple<>();
         Nodo<Insumo> actual = p.getReceta().inicio;
         while (actual != null) {
-            if (buscarMaterial(actual.dato.getIdMaterial()) == null) {
-                throw new NegocioException("La receta usa un material que no existe: " + actual.dato.getIdMaterial());
+            String id = actual.dato.getIdMaterial();
+            if (buscarMaterial(id) == null) {
+                throw new NegocioException("La receta usa un material que no existe: " + id);
+            }
+            if (usados.buscar(id)) {
+                throw new NegocioException("La receta tiene el material " + id + " repetido; súmalo en un solo renglón");
+            }
+            usados.insertarFinal(id);
+            validarNumero(actual.dato.getCantidadRequerida(), MAX_CANTIDAD_RECETA, "La cantidad de " + id + " en la receta");
+            if (actual.dato.getCantidadRequerida() <= 0) {
+                throw new NegocioException("Las cantidades de la receta deben ser mayores a cero");
             }
             actual = actual.siguiente;
         }
@@ -773,14 +830,74 @@ public class Almacen {
         if (vacio(m.getNombre())) {
             throw new NegocioException("El nombre del insumo es obligatorio");
         }
+        validarLargo(m.getNombre(), 100, "nombre");
         if (!contiene(categorias, m.getCategoria())) {
             throw new NegocioException("Selecciona una categoría válida");
         }
         if (!contiene(unidades, m.getUnidadMedida())) {
             throw new NegocioException("Selecciona una unidad de medida válida");
         }
+        validarNumero(m.getStockMinimo(), MAX_CANTIDAD_MATERIAL, "El stock mínimo");
         if (m.getStockMinimo() < 0) {
             throw new NegocioException("El stock mínimo no puede ser negativo");
+        }
+        validarPiezas(m.getUnidadMedida(), m.getStockMinimo(), "El stock mínimo");
+    }
+
+    /** Dos pulseras no pueden llamarse igual (sin importar mayúsculas); excepto la que se está editando. */
+    private void validarNombrePulseraLibre(String nombre, String codigoPropio) throws NegocioException {
+        Nodo<Pulsera> actual = pulseras.inicio;
+        while (actual != null) {
+            if (actual.dato.getNombre().equalsIgnoreCase(nombre) && !actual.dato.getCodigo().equals(codigoPropio)) {
+                throw new NegocioException("Ya existe una pulsera llamada " + actual.dato.getNombre() + " (" + actual.dato.getCodigo() + ")");
+            }
+            actual = actual.siguiente;
+        }
+    }
+
+    private void validarNombreMaterialLibre(String nombre, String idPropio) throws NegocioException {
+        Nodo<MateriaPrima> actual = materiales.inicio;
+        while (actual != null) {
+            if (actual.dato.getNombre().equalsIgnoreCase(nombre) && !actual.dato.getId().equals(idPropio)) {
+                throw new NegocioException("Ya existe un material llamado " + actual.dato.getNombre() + " (" + actual.dato.getId() + ")");
+            }
+            actual = actual.siguiente;
+        }
+    }
+
+    /** Rechaza NaN, infinito, números demasiado grandes y más de 2 decimales. */
+    private void validarNumero(double valor, double maximo, String campo) throws NegocioException {
+        if (Double.isNaN(valor) || Double.isInfinite(valor)) {
+            throw new NegocioException(campo + " debe ser un número válido");
+        }
+        if (valor > maximo) {
+            throw new NegocioException(campo + " no puede ser mayor a " + numero(maximo));
+        }
+        if (Math.abs(valor * 100 - Math.round(valor * 100)) > 0.000001) {
+            throw new NegocioException(campo + " admite máximo 2 decimales");
+        }
+    }
+
+    /** Lo que se mide en piezas no puede llevar decimales. */
+    private void validarPiezas(String unidad, double valor, String campo) throws NegocioException {
+        if (unidad.equals("piezas") && valor != Math.rint(valor)) {
+            throw new NegocioException(campo + " debe ser un número entero porque el material se mide en piezas");
+        }
+    }
+
+    private void validarLargo(String texto, int maximo, String campo) throws NegocioException {
+        if (texto != null && texto.length() > maximo) {
+            throw new NegocioException("El campo " + campo + " admite máximo " + maximo + " caracteres");
+        }
+    }
+
+    /** Códigos escritos a mano: hasta 10 letras, números o guiones (vacío = se asigna automático). */
+    private void validarClave(String clave, String campo) throws NegocioException {
+        if (clave.isEmpty()) {
+            return;
+        }
+        if (clave.length() > 10 || !clave.matches("[A-Za-z0-9-]+")) {
+            throw new NegocioException("El " + campo + " solo admite letras, números y guiones (máximo 10)");
         }
     }
 

@@ -79,11 +79,11 @@
             <div class="campos">
                 <div class="campo">
                     <label>ID</label>
-                    <input type="text" name="id" placeholder="Automático si se deja vacío">
+                    <input type="text" name="id" placeholder="Automático si se deja vacío" maxlength="10" pattern="[A-Za-z0-9-]+" title="Solo letras, números y guiones">
                 </div>
                 <div class="campo">
                     <label>Nombre del insumo</label>
-                    <input type="text" name="nombre" required>
+                    <input type="text" name="nombre" maxlength="100" required>
                 </div>
                 <div class="campo">
                     <label>Categoría</label>
@@ -99,11 +99,11 @@
                 </div>
                 <div class="campo" id="grupoCantidad">
                     <label>Cantidad inicial</label>
-                    <input type="number" name="cantidadDisponible" min="0" step="0.01" value="0">
+                    <input type="number" name="cantidadDisponible" min="0" max="10000000" step="0.01" value="0">
                 </div>
                 <div class="campo">
                     <label>Stock mínimo</label>
-                    <input type="number" name="stockMinimo" min="0" step="0.01" value="10" required>
+                    <input type="number" name="stockMinimo" min="0" max="10000000" step="0.01" value="10" required>
                 </div>
             </div>
             <div class="modal-pie">
@@ -123,7 +123,7 @@
             <input type="hidden" name="id">
             <div class="campo">
                 <label>Cantidad que ingresa</label>
-                <input type="number" name="cantidad" min="0.01" step="0.01" required>
+                <input type="number" name="cantidad" min="0.01" max="10000000" step="0.01" required>
             </div>
             <div class="modal-pie">
                 <button type="button" class="btn claro" onclick="cerrarModal('modalReabastecer')">Cancelar</button>

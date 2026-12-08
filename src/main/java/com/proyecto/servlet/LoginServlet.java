@@ -46,6 +46,7 @@ public class LoginServlet extends BaseServlet {
             req.getRequestDispatcher("/WEB-INF/vistas/login.jsp").forward(req, resp);
             return;
         }
+        req.getSession();
         req.changeSessionId();
         HttpSession sesion = req.getSession();
         sesion.setAttribute("usuario", usuario);

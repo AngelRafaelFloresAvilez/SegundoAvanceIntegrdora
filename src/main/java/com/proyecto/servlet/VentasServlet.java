@@ -31,6 +31,9 @@ public class VentasServlet extends BaseServlet {
             if (codigos == null || textos == null) {
                 throw new NegocioException("Agrega al menos una pulsera a la venta");
             }
+            if (codigos.length != textos.length) {
+                throw new NegocioException("Cada pulsera de la venta necesita su cantidad");
+            }
             int[] cantidades = new int[textos.length];
             int i = 0;
             while (i < textos.length) {

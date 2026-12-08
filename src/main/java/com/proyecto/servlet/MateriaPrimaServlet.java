@@ -23,6 +23,11 @@ public class MateriaPrimaServlet extends BaseServlet {
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        if (!esAdmin(req)) {
+            falla(req, "No tienes permiso para realizar esta acción");
+            redirigir(req, resp, "/inicio");
+            return;
+        }
         String accion = param(req, "accion");
         try {
             if (accion.equals("crear")) {

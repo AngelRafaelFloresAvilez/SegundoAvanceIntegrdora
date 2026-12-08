@@ -104,22 +104,22 @@
                 <div class="campos">
                     <div class="campo">
                         <label>Código</label>
-                        <input type="text" name="codigo" placeholder="Automático si se deja vacío">
+                        <input type="text" name="codigo" placeholder="Automático si se deja vacío" maxlength="10" pattern="[A-Za-z0-9-]+" title="Solo letras, números y guiones">
                     </div>
                     <div class="campo">
                         <label>Nombre</label>
-                        <input type="text" name="nombre" required>
+                        <input type="text" name="nombre" maxlength="100" required>
                     </div>
                     <div class="campo">
                         <label>Tipo de piedra</label>
-                        <input type="text" name="tipoPiedra" list="listaPiedras" required>
+                        <input type="text" name="tipoPiedra" list="listaPiedras" maxlength="50" required>
                         <datalist id="listaPiedras">
                             <c:forEach var="s" items="${piedras}"><option value="<c:out value='${s}'/>"></option></c:forEach>
                         </datalist>
                     </div>
                     <div class="campo">
                         <label>Diseño</label>
-                        <input type="text" name="diseno" list="listaDisenos">
+                        <input type="text" name="diseno" list="listaDisenos" maxlength="30">
                         <datalist id="listaDisenos">
                             <c:forEach var="d" items="${disenos}"><option value="${d}"></option></c:forEach>
                         </datalist>
@@ -132,19 +132,19 @@
                     </div>
                     <div class="campo">
                         <label>Precio de venta</label>
-                        <input type="number" name="precioVenta" min="0" step="0.01" required>
+                        <input type="number" name="precioVenta" min="0.01" max="1000000" step="0.01" required>
                     </div>
                     <div class="campo" id="grupoStock">
                         <label>Existencias iniciales</label>
-                        <input type="number" name="stockActual" min="0" step="1" value="0">
+                        <input type="number" name="stockActual" min="0" max="1000000" step="1" value="0">
                     </div>
                     <div class="campo">
                         <label>Stock mínimo</label>
-                        <input type="number" name="stockMinimo" min="0" step="1" value="3" required>
+                        <input type="number" name="stockMinimo" min="0" max="1000000" step="1" value="3" required>
                     </div>
                     <div class="campo completo">
                         <label>Descripción</label>
-                        <textarea name="descripcion" rows="2"></textarea>
+                        <textarea name="descripcion" rows="2" maxlength="400"></textarea>
                     </div>
                     <div class="campo completo">
                         <label>Receta de insumos (opcional)</label>
@@ -170,7 +170,7 @@
                 <input type="hidden" name="codigo">
                 <div class="campo">
                     <label>Unidades fabricadas</label>
-                    <input type="number" name="cantidad" min="1" step="1" required>
+                    <input type="number" name="cantidad" min="1" max="10000" step="1" required>
                     <div class="ayuda">Si la pulsera tiene receta, se descontará la materia prima automáticamente</div>
                 </div>
                 <div class="modal-pie">
