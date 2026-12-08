@@ -29,7 +29,7 @@ Alternativa sin IntelliJ: `mvn clean package` y copiar `target/SegundoAvanceInte
 
 ## Datos
 
-Los datos viven en memoria (listas, lista enlazada y cola) y se cargan con datos de ejemplo al arrancar.
+Los datos viven en memoria (lista enlazada, pila y cola propias) y se cargan con datos de ejemplo al arrancar.
 Al reiniciar Tomcat vuelven al estado inicial, lo que sirve para repetir la demostración del video.
 
 ## Estructura
@@ -37,9 +37,9 @@ Al reiniciar Tomcat vuelven al estado inicial, lo que sirve para repetir la demo
 ```
 src/main/java/com/proyecto
   modelo/        Pulsera, MateriaPrima, Venta, DetalleVenta, Usuario, Insumo, Movimiento, Alerta, FilaReporte
-  estructuras/   ListaCronologica (TAD, LinkedList)  y  ColaAlertas (TAD, Queue)
-  servicio/      Almacen (reglas de negocio y datos), Util, NegocioException
-  servlet/       Login, Logout, Dashboard, Pulseras, MateriaPrima, Ventas, Reportes
+  estructuras/   Nodo, ListaSimple (lista enlazada), Pila y Cola (implementaciones propias)
+  servicio/      Almacen (reglas de negocio y datos), Algoritmos (burbuja y búsqueda binaria), NegocioException
+  servlet/       BaseServlet, InicioListener, Login, Logout, Dashboard, Pulseras, MateriaPrima, Ventas, Reportes
   filtro/        AutenticacionFilter (sesión y permisos por rol)
 src/main/webapp
   css/estilos.css, js/app.js, index.jsp
@@ -61,13 +61,22 @@ src/main/webapp
 
 - Venta: valida `stockActual >= cantidad` por pulsera; si no alcanza, bloquea la venta con mensaje. Si alcanza, descuenta, guarda la venta y registra la bitácora.
 - Producción: si la pulsera tiene receta (`MP-01:21, MP-06:0.5`), verifica y descuenta materia prima; si falta, no hace nada y avisa cuál.
-- Alertas: cuando `stock <= stockMinimo` (pulsera o insumo) entra a la cola de alertas; cuando se repone sale de ella. El contador del Dashboard y de la campana sale de esa cola.
+- Alertas: cuando `stock <= stockMinimo` (pulsera o insumo) entra al final de la cola de alertas; mientras siga bajo conserva su lugar y, cuando se repone, sale de ella. La más antigua queda al frente ("Siguiente en atender" en Reportes). El contador del Dashboard y de la campana sale de esa cola.
 - Una materia prima usada en una receta no se puede eliminar.
 
 ## Estructuras de datos
 
-| Estructura                    | Dónde                                    | Para qué                                           |
-|-------------------------------|------------------------------------------|----------------------------------------------------|
-| `ArrayList`                   | `Almacen`                                | Catálogos de pulseras, materia prima y usuarios    |
-| `LinkedList` (TAD `ListaCronologica`) | historial de ventas y bitácora   | Lo más reciente se inserta al inicio (`addFirst`)  |
-| `Queue` (TAD `ColaAlertas`)   | alertas de stock bajo                    | Orden de llegada: la alerta más antigua es la primera a atender |
+Todas están implementadas a mano en `com.proyecto.estructuras` con nodos enlazados (`Nodo<T>`), sin usar las colecciones de Java.
+
+| Estructura       | Dónde (`Almacen`)                             | Para qué                                                    |
+|------------------|-----------------------------------------------|-------------------------------------------------------------|
+| `ListaSimple<T>` | usuarios, pulseras, materia prima y recetas   | Catálogos: recorrer, buscar, insertar y eliminar            |
+| `Pila<T>`        | historial de ventas y bitácora de movimientos | LIFO: lo más reciente queda en la cima y se muestra primero |
+| `Cola<T>`        | alertas de stock bajo                         | FIFO: la alerta más antigua es la primera a atender         |
+
+## Algoritmos
+
+| Algoritmo            | Dónde                                         | Para qué                                                     |
+|----------------------|-----------------------------------------------|--------------------------------------------------------------|
+| Ordenamiento burbuja | `Algoritmos.ordenarPulseras` / `ordenarFilas` | Ordenar pulseras (código, nombre, precio, stock) y reportes  |
+| Búsqueda binaria     | `Algoritmos.busquedaBinaria`                  | Buscar una pulsera por código en el arreglo ya ordenado      |
