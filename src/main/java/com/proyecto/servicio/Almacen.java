@@ -623,24 +623,67 @@ public class Almacen {
         }
     }
 
+    /*
+     * Mantiene la cola de alertas en orden de llegada (FIFO):
+     * 1) Desencola cada alerta existente; si el elemento sigue con stock bajo vuelve a
+     *    encolarse (con sus cantidades actualizadas) conservando su lugar; si ya se repuso
+     *    o fue eliminado, sale de la cola.
+     * 2) Los elementos que acaban de quedar con stock bajo se encolan al final.
+     * Así la alerta más antigua siempre queda al frente.
+     */
     private void actualizarAlertas() {
-        alertas = new Cola<>();
+        Cola<Alerta> vigentes = new Cola<>();
+        while (!alertas.estaVacia()) {
+            Alerta anterior = alertas.desencolar();
+            Alerta actualizada = alertaVigente(anterior.getTipo(), anterior.getId());
+            if (actualizada != null) {
+                vigentes.encolar(actualizada);
+            }
+        }
+
         Nodo<Pulsera> pulsera = pulseras.inicio;
         while (pulsera != null) {
             Pulsera p = pulsera.dato;
-            if (p.isBajo()) {
-                alertas.encolar(new Alerta("Pulsera", p.getCodigo(), p.getNombre(), p.getStockActual(), p.getStockMinimo()));
+            if (p.isBajo() && !enCola(vigentes, "Pulsera", p.getCodigo())) {
+                vigentes.encolar(new Alerta("Pulsera", p.getCodigo(), p.getNombre(), p.getStockActual(), p.getStockMinimo()));
             }
             pulsera = pulsera.siguiente;
         }
         Nodo<MateriaPrima> material = materiales.inicio;
         while (material != null) {
             MateriaPrima m = material.dato;
-            if (m.isBajo()) {
-                alertas.encolar(new Alerta("Materia prima", m.getId(), m.getNombre(), m.getCantidadDisponible(), m.getStockMinimo()));
+            if (m.isBajo() && !enCola(vigentes, "Materia prima", m.getId())) {
+                vigentes.encolar(new Alerta("Materia prima", m.getId(), m.getNombre(), m.getCantidadDisponible(), m.getStockMinimo()));
             }
             material = material.siguiente;
         }
+        alertas = vigentes;
+    }
+
+    private Alerta alertaVigente(String tipo, String id) {
+        if (tipo.equals("Pulsera")) {
+            Pulsera p = buscarPulsera(id);
+            if (p != null && p.isBajo()) {
+                return new Alerta("Pulsera", p.getCodigo(), p.getNombre(), p.getStockActual(), p.getStockMinimo());
+            }
+            return null;
+        }
+        MateriaPrima m = buscarMaterial(id);
+        if (m != null && m.isBajo()) {
+            return new Alerta("Materia prima", m.getId(), m.getNombre(), m.getCantidadDisponible(), m.getStockMinimo());
+        }
+        return null;
+    }
+
+    private boolean enCola(Cola<Alerta> cola, String tipo, String id) {
+        Nodo<Alerta> actual = cola.frente;
+        while (actual != null) {
+            if (actual.dato.getTipo().equals(tipo) && actual.dato.getId().equals(id)) {
+                return true;
+            }
+            actual = actual.siguiente;
+        }
+        return false;
     }
 
     private void registrar(String tipo, String categoria, String referencia, String detalle, double cantidad, Usuario usuario) {
