@@ -48,6 +48,11 @@ public abstract class BaseServlet extends HttpServlet {
         return valor.trim();
     }
 
+    /** Igual que param, pero junta los espacios repetidos ("Pulsera   Aurora" -> "Pulsera Aurora"). */
+    protected String texto(HttpServletRequest req, String nombre) {
+        return param(req, nombre).replaceAll("\\s+", " ");
+    }
+
     protected void exito(HttpServletRequest req, String mensaje) {
         req.getSession().setAttribute("flashOk", mensaje);
     }

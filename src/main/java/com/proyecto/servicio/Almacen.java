@@ -42,6 +42,7 @@ public class Almacen {
     private static final double MAX_PRECIO = 1000000;
     private static final double MAX_CANTIDAD_MATERIAL = 10000000;
     private static final double MAX_CANTIDAD_RECETA = 100000;
+    private static final int MAX_RENGLONES_VENTA = 20;
 
     private BaseDatos bd = new BaseDatos();
     private Repositorio repo = new Repositorio();
@@ -512,6 +513,9 @@ public class Almacen {
         if (codigos.length == 0) {
             throw new NegocioException("Agrega al menos una pulsera a la venta");
         }
+        if (codigos.length > MAX_RENGLONES_VENTA) {
+            throw new NegocioException("Una venta admite máximo " + MAX_RENGLONES_VENTA + " renglones");
+        }
         if (codigos.length != cantidades.length) {
             throw new NegocioException("Cada pulsera de la venta necesita su cantidad");
         }
@@ -799,11 +803,18 @@ public class Almacen {
             throw new NegocioException("El nombre de la pulsera es obligatorio");
         }
         validarLargo(p.getNombre(), 100, "nombre");
+        validarNombre(p.getNombre(), "nombre de la pulsera");
         if (vacio(p.getTipoPiedra())) {
             throw new NegocioException("El tipo de piedra es obligatorio");
         }
         validarLargo(p.getTipoPiedra(), 50, "tipo de piedra");
+        if (!p.getTipoPiedra().matches("[\\p{L} ]+")) {
+            throw new NegocioException("El tipo de piedra solo admite letras y espacios (ejemplo: Cuarzo rosa)");
+        }
         validarLargo(p.getDiseno(), 30, "diseño");
+        if (!vacio(p.getDiseno()) && !p.getDiseno().matches("[\\p{L}\\p{N} ]+")) {
+            throw new NegocioException("El diseño solo admite letras, números y espacios");
+        }
         validarLargo(p.getDescripcion(), 400, "descripción");
         if (!contiene(tallas, p.getTalla())) {
             throw new NegocioException("Selecciona una talla válida");
@@ -842,6 +853,7 @@ public class Almacen {
             throw new NegocioException("El nombre del insumo es obligatorio");
         }
         validarLargo(m.getNombre(), 100, "nombre");
+        validarNombre(m.getNombre(), "nombre del material");
         if (!contiene(categorias, m.getCategoria())) {
             throw new NegocioException("Selecciona una categoría válida");
         }
@@ -893,6 +905,16 @@ public class Almacen {
     private void validarPiezas(String unidad, double valor, String campo) throws NegocioException {
         if (unidad.equals("piezas") && valor != Math.rint(valor)) {
             throw new NegocioException(campo + " debe ser un número entero porque el material se mide en piezas");
+        }
+    }
+
+    /** Un nombre debe tener al menos una letra y solo letras, números, espacios y . , - ' ( ) / # & */
+    private void validarNombre(String nombre, String campo) throws NegocioException {
+        if (!nombre.matches(".*\\p{L}.*")) {
+            throw new NegocioException("El " + campo + " debe contener letras, no solo números o símbolos");
+        }
+        if (!nombre.matches("[\\p{L}\\p{N} .,'()/#&-]+")) {
+            throw new NegocioException("El " + campo + " tiene caracteres no permitidos; usa letras, números, espacios y . , - ' ( ) / # &");
         }
     }
 

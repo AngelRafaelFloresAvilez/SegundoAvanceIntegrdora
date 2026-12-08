@@ -57,7 +57,7 @@
                                 data-nombre="<c:out value='${m.nombre}'/>"
                                 data-unidad="<c:out value='${m.unidadMedida}'/>"
                                 onclick="reabastecerMaterial(this)">＋</button>
-                        <form method="post" action="${ctx}/materia-prima" onsubmit="return confirm('¿Eliminar este material?')">
+                        <form method="post" action="${ctx}/materia-prima" onsubmit="return confirm('¿Eliminar este material?')"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                             <input type="hidden" name="accion" value="eliminar">
                             <input type="hidden" name="id" value="<c:out value='${m.id}'/>">
                             <button type="submit" class="icono-btn" title="Eliminar">🗑</button>
@@ -74,7 +74,7 @@
 <div class="modal" id="modalMaterial">
     <div class="modal-caja">
         <h2 id="tituloMaterial">Nuevo material</h2>
-        <form id="formMaterial" method="post" action="${ctx}/materia-prima">
+        <form id="formMaterial" novalidate onsubmit="return validarMaterialForm(this)" method="post" action="${ctx}/materia-prima"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
             <input type="hidden" name="accion" value="crear">
             <div class="campos">
                 <div class="campo">
@@ -118,7 +118,7 @@
     <div class="modal-caja">
         <h2>Reabastecer stock</h2>
         <p id="textoReabastecer" class="subtitulo" style="margin-bottom:16px"></p>
-        <form id="formReabastecer" method="post" action="${ctx}/materia-prima">
+        <form id="formReabastecer" novalidate onsubmit="return validarReabastecerForm(this)" method="post" action="${ctx}/materia-prima"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
             <input type="hidden" name="accion" value="reabastecer">
             <input type="hidden" name="id">
             <div class="campo">

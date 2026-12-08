@@ -56,7 +56,8 @@
 <div class="modal" id="modalVenta">
     <div class="modal-caja">
         <h2>Registrar venta</h2>
-        <form method="post" action="${ctx}/ventas">
+        <form id="formVenta" novalidate method="post" action="${ctx}/ventas" onsubmit="return validarVenta(this)"><input type="hidden" name="csrf" value="${sessionScope.csrf}"><input type="hidden" name="folio" value="${folioVenta}">
+            <div class="alerta error" id="errorVenta" style="display:none"></div>
             <div class="fila-venta" style="font-size:12px;color:#6F6A64">
                 <span>Pulsera</span><span>Cantidad</span><span class="subtotal">Subtotal</span><span></span>
             </div>

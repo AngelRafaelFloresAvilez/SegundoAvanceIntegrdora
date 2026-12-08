@@ -76,9 +76,9 @@ public class PulserasServlet extends BaseServlet {
     private Pulsera leerPulsera(HttpServletRequest req) throws NegocioException {
         Pulsera p = new Pulsera();
         p.setCodigo(param(req, "codigo"));
-        p.setNombre(param(req, "nombre"));
-        p.setTipoPiedra(param(req, "tipoPiedra"));
-        p.setDiseno(param(req, "diseno"));
+        p.setNombre(texto(req, "nombre"));
+        p.setTipoPiedra(texto(req, "tipoPiedra"));
+        p.setDiseno(texto(req, "diseno"));
         p.setTalla(param(req, "talla"));
         p.setDescripcion(param(req, "descripcion"));
         try {

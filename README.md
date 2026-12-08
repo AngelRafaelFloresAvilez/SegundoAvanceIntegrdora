@@ -96,6 +96,16 @@ src/main/webapp
 - Validaciones de captura (en el servidor y en los formularios): precio mayor a 0; números sin NaN/infinito y con máximo 2 decimales;
   lo que se mide en piezas no admite decimales; largo máximo de cada texto igual al de su columna en Oracle;
   códigos e ID solo con letras, números y guiones (máximo 10).
+- Login: correo y contraseña obligatorios, formato de correo válido y largo máximo; después de 5 intentos fallidos
+  el correo queda bloqueado 5 minutos (clase `ControlIntentos`) y el mensaje avisa cuántos intentos quedan.
+- Todos los formularios POST llevan un token CSRF de la sesión (lo revisa `AutenticacionFilter`); sin él se rechazan.
+- Nombres de pulsera y material: deben tener letras y solo admiten letras, números, espacios y `. , - ' ( ) / # &`;
+  el tipo de piedra solo letras y espacios; los espacios repetidos se juntan al guardar.
+- Ventas (administrador y vendedor): cada renglón con pulsera y cantidad entera dentro del stock, sin pulseras repetidas,
+  máximo 20 renglones. Cada formulario trae un folio de un solo uso, así un doble clic o recargar la página no registra la venta dos veces.
+- Los formularios validan en el navegador antes de enviar (`js/app.js`) y el servidor vuelve a validar todo.
+- Reportes: botón **Descargar PDF** (`/reportes/pdf?dias=7|30|0`, solo administrador) con resumen, top de pulseras,
+  ventas por piedra, valuación, lista crítica en orden de la cola, ventas del periodo y bitácora (clase `ReportePdf`, librería OpenPDF).
 - Contraseñas: se guardan cifradas con PBKDF2-SHA256 y sal aleatoria (clase `Contrasenas`), nunca en texto plano.
   Si la base se creó antes de este cambio, al arrancar se cifran solas.
 

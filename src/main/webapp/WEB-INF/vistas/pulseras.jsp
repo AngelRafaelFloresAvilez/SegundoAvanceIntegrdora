@@ -80,7 +80,7 @@
                                     data-nombre="<c:out value='${p.nombre}'/>"
                                     data-receta="<c:out value='${p.recetaTexto}'/>"
                                     onclick="producirPulsera(this)">＋</button>
-                            <form method="post" action="${ctx}/pulseras" onsubmit="return confirm('¿Eliminar esta pulsera del inventario?')">
+                            <form method="post" action="${ctx}/pulseras" onsubmit="return confirm('¿Eliminar esta pulsera del inventario?')"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                                 <input type="hidden" name="accion" value="eliminar">
                                 <input type="hidden" name="codigo" value="<c:out value='${p.codigo}'/>">
                                 <button type="submit" class="icono-btn" title="Eliminar">🗑</button>
@@ -99,7 +99,7 @@
     <div class="modal" id="modalPulsera">
         <div class="modal-caja">
             <h2 id="tituloPulsera">Nueva pulsera</h2>
-            <form id="formPulsera" method="post" action="${ctx}/pulseras">
+            <form id="formPulsera" novalidate onsubmit="return validarPulseraForm(this)" method="post" action="${ctx}/pulseras"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                 <input type="hidden" name="accion" value="crear">
                 <div class="campos">
                     <div class="campo">
@@ -165,7 +165,7 @@
             <h2>Sumar stock / Producción</h2>
             <p id="textoProducir" class="subtitulo" style="margin-bottom:4px"></p>
             <p id="recetaProducir" class="ayuda" style="margin-bottom:16px"></p>
-            <form id="formProducir" method="post" action="${ctx}/pulseras">
+            <form id="formProducir" novalidate onsubmit="return validarProducirForm(this)" method="post" action="${ctx}/pulseras"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                 <input type="hidden" name="accion" value="producir">
                 <input type="hidden" name="codigo">
                 <div class="campo">

@@ -6,7 +6,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Stock Stone - Iniciar sesión</title>
+    <title>Stock </title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
@@ -26,16 +26,16 @@
         </div>
     </section>
     <section class="login-der">
-        <form class="login-form" method="post" action="${ctx}/login">
+        <form class="login-form" novalidate onsubmit="return validarLogin(this)" method="post" action="${ctx}/login"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
             <h1>Iniciar sesión</h1>
             <p class="subtitulo">Accede a tu cuenta para gestionar el inventario de tu negocio</p>
             <c:if test="${not empty error}"><div class="alerta error"><c:out value="${error}"/></div></c:if>
             <c:if test="${not empty info}"><div class="alerta info"><c:out value="${info}"/></div></c:if>
             <div class="campo">
-                <input type="email" name="correo" placeholder="Correo electrónico" value="<c:out value='${correo}'/>" required autofocus>
+                <input type="email" name="correo" maxlength="120" autocomplete="username" placeholder="Correo electrónico" value="<c:out value='${correo}'/>" required autofocus>
             </div>
             <div class="campo">
-                <input type="password" id="password" name="password" placeholder="Contraseña" required>
+                <input type="password" id="password" name="password" maxlength="100" autocomplete="current-password" placeholder="Contraseña" required>
                 <button type="button" class="ojo" onclick="mostrarPassword()" title="Mostrar contraseña">👁</button>
             </div>
             <label class="recordar"><input type="checkbox" name="recordar"> Recordar sesión</label>

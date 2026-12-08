@@ -59,7 +59,7 @@ public class MateriaPrimaServlet extends BaseServlet {
     private MateriaPrima leerMaterial(HttpServletRequest req) throws NegocioException {
         MateriaPrima m = new MateriaPrima();
         m.setId(param(req, "id"));
-        m.setNombre(param(req, "nombre"));
+        m.setNombre(texto(req, "nombre"));
         m.setCategoria(param(req, "categoria"));
         m.setUnidadMedida(param(req, "unidadMedida"));
         try {

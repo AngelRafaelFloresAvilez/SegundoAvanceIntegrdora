@@ -13,6 +13,7 @@
         <option value="30" ${dias == 30 ? 'selected' : ''}>Últimos 30 días</option>
         <option value="0" ${dias == 0 ? 'selected' : ''}>Todo el historial</option>
     </select>
+    <a class="btn" href="${ctx}/reportes/pdf?dias=${dias}" title="Descarga en PDF los reportes del periodo seleccionado">Descargar PDF</a>
 </form>
 
 <div class="rejilla">
