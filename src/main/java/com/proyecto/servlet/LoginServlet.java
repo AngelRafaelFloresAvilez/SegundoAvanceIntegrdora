@@ -31,7 +31,15 @@ public class LoginServlet extends BaseServlet {
         if (password == null) {
             password = "";
         }
-        Usuario usuario = almacen().autenticar(correo, password);
+        Usuario usuario;
+        try {
+            usuario = almacen().autenticar(correo, password);
+        } catch (IllegalStateException e) {
+            req.setAttribute("error", e.getMessage());
+            req.setAttribute("correo", correo);
+            req.getRequestDispatcher("/WEB-INF/vistas/login.jsp").forward(req, resp);
+            return;
+        }
         if (usuario == null) {
             req.setAttribute("error", "Correo o contraseña incorrectos");
             req.setAttribute("correo", correo);

@@ -1,0 +1,20 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Stock Stone: correr",
+            "type": "shell",
+            "command": "${workspaceFolder}/.vscode/correr-mac.sh",
+            "isBackground": true,
+            "problemMatcher": [],
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "always", "panel": "dedicated" }
+        },
+        {
+            "label": "Stock Stone: reiniciar datos de Oracle",
+            "type": "shell",
+            "command": "docker cp bd/02_borrar_tablas.sql stockstone-oracle:/tmp/b.sql && docker exec stockstone-oracle bash -c 'echo exit | sqlplus -s stockstone/stockstone@//localhost/FREEPDB1 @/tmp/b.sql' && echo 'Listo: reinicia la tarea \"Stock Stone: correr\" para recrear los datos de ejemplo'",
+            "problemMatcher": []
+        }
+    ]
+}

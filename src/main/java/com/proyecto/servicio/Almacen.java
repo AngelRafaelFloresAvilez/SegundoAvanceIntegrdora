@@ -14,6 +14,8 @@ import com.proyecto.modelo.Pulsera;
 import com.proyecto.modelo.Usuario;
 import com.proyecto.modelo.Venta;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -34,8 +36,97 @@ public class Almacen {
     private Algoritmos algoritmos = new Algoritmos();
     private int contadorVentas = 0;
 
+    private BaseDatos bd = new BaseDatos();
+    private Repositorio repo = new Repositorio();
+    // Movimientos de bitácora de la operación en curso que todavía no se guardan en Oracle
+    private ListaSimple<Movimiento> movimientosPendientes = new ListaSimple<>();
+
     public Almacen() {
-        cargarDatosIniciales();
+        try {
+            bd.inicializar();
+            cargar();
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo conectar a la base de datos Oracle (" + bd.getUrl()
+                    + "): " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Llena las estructuras de datos con lo que hay en Oracle:
+     * catálogos en las ListaSimple, ventas y bitácora en las Pila y alertas en la ColaAlertas.
+     */
+    private void cargar() throws SQLException {
+        usuarios = new ListaSimple<>();
+        pulseras = new ListaSimple<>();
+        materiales = new ListaSimple<>();
+        ventas = new Pila<>();
+        bitacora = new Pila<>();
+        alertas = new ColaAlertas();
+        movimientosPendientes = new ListaSimple<>();
+        try (Connection c = bd.conectar()) {
+            repo.cargarUsuarios(c, usuarios);
+            repo.cargarMateriales(c, materiales);
+            repo.cargarPulseras(c, pulseras);
+            contadorVentas = repo.cargarVentas(c, ventas);
+            repo.cargarMovimientos(c, bitacora);
+            repo.cargarAlertas(c, alertas);
+        }
+        // Revisa existencias (por si alguien cambió datos directo en la BD) y guarda la cola resultante
+        actualizarAlertas();
+        Connection c = bd.conectar();
+        c.setAutoCommit(false);
+        try {
+            confirmar(c);
+        } catch (SQLException e) {
+            c.rollback();
+            c.close();
+            throw e;
+        }
+    }
+
+    /** Abre una conexión con una transacción para guardar la operación en curso. */
+    private Connection abrirTransaccion() throws NegocioException {
+        try {
+            Connection c = bd.conectar();
+            c.setAutoCommit(false);
+            return c;
+        } catch (SQLException e) {
+            throw falloBaseDatos(null, e);
+        }
+    }
+
+    /**
+     * Termina de guardar la operación: los movimientos nuevos de la bitácora y el estado de la
+     * cola de alertas, y confirma la transacción (todo se guarda o no se guarda nada).
+     */
+    private void confirmar(Connection c) throws SQLException {
+        Nodo<Movimiento> actual = movimientosPendientes.inicio;
+        while (actual != null) {
+            repo.insertarMovimiento(c, actual.dato);
+            actual = actual.siguiente;
+        }
+        repo.guardarAlertas(c, alertas);
+        c.commit();
+        c.close();
+        movimientosPendientes = new ListaSimple<>();
+    }
+
+    /** Deshace la transacción y vuelve a cargar las estructuras desde Oracle para no quedar desincronizado. */
+    private NegocioException falloBaseDatos(Connection c, SQLException error) {
+        try {
+            if (c != null) {
+                c.rollback();
+                c.close();
+            }
+        } catch (SQLException ignorada) {
+            // la conexión ya no sirve; los datos se vuelven a leer abajo
+        }
+        try {
+            cargar();
+        } catch (SQLException ignorada) {
+            // si la BD sigue sin responder, la siguiente operación mostrará el error
+        }
+        return new NegocioException("No se pudo guardar en la base de datos: " + error.getMessage());
     }
 
     public String[] getTallas() {
@@ -143,7 +234,7 @@ public class Almacen {
         return null;
     }
 
-    public void crearPulsera(Pulsera nueva, Usuario usuario) throws NegocioException {
+    public synchronized void crearPulsera(Pulsera nueva, Usuario usuario) throws NegocioException {
         validarPulsera(nueva);
         if (nueva.getStockActual() < 0) {
             throw new NegocioException("Las existencias iniciales no pueden ser negativas");
@@ -158,9 +249,16 @@ public class Almacen {
             registrar("Entrada", "Pulsera", nueva.getCodigo(), "Alta con existencias iniciales", nueva.getStockActual(), usuario);
         }
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            repo.insertarPulsera(c, nueva);
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
     }
 
-    public void actualizarPulsera(Pulsera datos, Usuario usuario) throws NegocioException {
+    public synchronized void actualizarPulsera(Pulsera datos, Usuario usuario) throws NegocioException {
         Pulsera p = buscarPulsera(datos.getCodigo());
         if (p == null) {
             throw new NegocioException("La pulsera no existe");
@@ -175,9 +273,16 @@ public class Almacen {
         p.setStockMinimo(datos.getStockMinimo());
         p.setReceta(datos.getReceta());
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            repo.actualizarPulsera(c, p);
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
     }
 
-    public void eliminarPulsera(String codigo, Usuario usuario) throws NegocioException {
+    public synchronized void eliminarPulsera(String codigo, Usuario usuario) throws NegocioException {
         Pulsera p = buscarPulsera(codigo);
         if (p == null) {
             throw new NegocioException("La pulsera no existe");
@@ -185,9 +290,16 @@ public class Almacen {
         pulseras.eliminar(p);
         registrar("Salida", "Pulsera", codigo, "Baja de pulsera del catálogo", p.getStockActual(), usuario);
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            repo.eliminarPulsera(c, codigo);
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
     }
 
-    public void producir(String codigo, int cantidad, Usuario usuario) throws NegocioException {
+    public synchronized void producir(String codigo, int cantidad, Usuario usuario) throws NegocioException {
         Pulsera p = buscarPulsera(codigo);
         if (p == null) {
             throw new NegocioException("La pulsera no existe");
@@ -219,6 +331,18 @@ public class Almacen {
         p.setStockActual(p.getStockActual() + cantidad);
         registrar("Entrada", "Pulsera", p.getCodigo(), "Producción de " + p.getNombre(), cantidad, usuario);
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            actual = p.getReceta().inicio;
+            while (actual != null) {
+                repo.actualizarMaterial(c, buscarMaterial(actual.dato.getIdMaterial()));
+                actual = actual.siguiente;
+            }
+            repo.actualizarStockPulsera(c, p);
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
     }
 
     public Object[] filtrarMateriales(String texto, String categoria, String unidad) {
@@ -251,7 +375,7 @@ public class Almacen {
         return null;
     }
 
-    public void crearMaterial(MateriaPrima nuevo, Usuario usuario) throws NegocioException {
+    public synchronized void crearMaterial(MateriaPrima nuevo, Usuario usuario) throws NegocioException {
         validarMaterial(nuevo);
         if (nuevo.getCantidadDisponible() < 0) {
             throw new NegocioException("La cantidad inicial no puede ser negativa");
@@ -266,9 +390,16 @@ public class Almacen {
             registrar("Entrada", "Materia prima", nuevo.getId(), "Alta con existencias iniciales", nuevo.getCantidadDisponible(), usuario);
         }
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            repo.insertarMaterial(c, nuevo);
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
     }
 
-    public void actualizarMaterial(MateriaPrima datos, Usuario usuario) throws NegocioException {
+    public synchronized void actualizarMaterial(MateriaPrima datos, Usuario usuario) throws NegocioException {
         MateriaPrima m = buscarMaterial(datos.getId());
         if (m == null) {
             throw new NegocioException("El material no existe");
@@ -279,9 +410,16 @@ public class Almacen {
         m.setUnidadMedida(datos.getUnidadMedida());
         m.setStockMinimo(datos.getStockMinimo());
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            repo.actualizarMaterial(c, m);
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
     }
 
-    public void eliminarMaterial(String id, Usuario usuario) throws NegocioException {
+    public synchronized void eliminarMaterial(String id, Usuario usuario) throws NegocioException {
         MateriaPrima m = buscarMaterial(id);
         if (m == null) {
             throw new NegocioException("El material no existe");
@@ -300,9 +438,16 @@ public class Almacen {
         materiales.eliminar(m);
         registrar("Salida", "Materia prima", id, "Baja de material", m.getCantidadDisponible(), usuario);
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            repo.eliminarMaterial(c, id);
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
     }
 
-    public void reabastecer(String id, double cantidad, Usuario usuario) throws NegocioException {
+    public synchronized void reabastecer(String id, double cantidad, Usuario usuario) throws NegocioException {
         MateriaPrima m = buscarMaterial(id);
         if (m == null) {
             throw new NegocioException("El material no existe");
@@ -313,9 +458,16 @@ public class Almacen {
         m.setCantidadDisponible(redondear(m.getCantidadDisponible() + cantidad));
         registrar("Entrada", "Materia prima", id, "Reabastecimiento / compra a proveedor", cantidad, usuario);
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            repo.actualizarMaterial(c, m);
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
     }
 
-    public Venta registrarVenta(String[] codigos, int[] cantidades, String metodoPago, Usuario usuario) throws NegocioException {
+    public synchronized Venta registrarVenta(String[] codigos, int[] cantidades, String metodoPago, Usuario usuario) throws NegocioException {
         if (codigos.length == 0) {
             throw new NegocioException("Agrega al menos una pulsera a la venta");
         }
@@ -358,6 +510,18 @@ public class Almacen {
         }
         ventas.push(venta);
         actualizarAlertas();
+        Connection c = abrirTransaccion();
+        try {
+            repo.insertarVenta(c, venta);
+            actual = detalles.inicio;
+            while (actual != null) {
+                repo.actualizarStockPulsera(c, buscarPulsera(actual.dato.getCodigoPulsera()));
+                actual = actual.siguiente;
+            }
+            confirmar(c);
+        } catch (SQLException e) {
+            throw falloBaseDatos(c, e);
+        }
         return venta;
     }
 
@@ -665,7 +829,9 @@ public class Almacen {
 
     private void registrar(LocalDateTime fecha, String tipo, String categoria, String referencia,
                            String detalle, double cantidad, String usuario) {
-        bitacora.push(new Movimiento(fecha, tipo, categoria, referencia, detalle, cantidad, usuario));
+        Movimiento m = new Movimiento(fecha, tipo, categoria, referencia, detalle, cantidad, usuario);
+        bitacora.push(m);
+        movimientosPendientes.insertarFinal(m);
     }
 
     private String siguienteCodigoPulsera() {
@@ -720,138 +886,5 @@ public class Almacen {
             return String.valueOf((int) valor);
         }
         return String.valueOf(redondear(valor));
-    }
-
-    private void cargarDatosIniciales() {
-        Usuario admin = new Usuario("U-01", "Administrador", "admin@stockstone.com", "admin123", "Administrador");
-        Usuario vendedor = new Usuario("U-02", "Vendedor", "vendedor@stockstone.com", "vendedor123", "Vendedor");
-        usuarios.insertarFinal(admin);
-        usuarios.insertarFinal(vendedor);
-
-        materiales.insertarFinal(material("MP-01", "Cuenta Ónix Mate 8mm", "Piedra/Cuenta", 500, "piezas", 100));
-        materiales.insertarFinal(material("MP-02", "Cuenta Obsidiana 8mm", "Piedra/Cuenta", 400, "piezas", 100));
-        materiales.insertarFinal(material("MP-03", "Cuenta Cuarzo Rosa 8mm", "Piedra/Cuenta", 90, "piezas", 100));
-        materiales.insertarFinal(material("MP-04", "Cuenta Amatista 8mm", "Piedra/Cuenta", 300, "piezas", 100));
-        materiales.insertarFinal(material("MP-05", "Cuenta Ágata 8mm", "Piedra/Cuenta", 250, "piezas", 80));
-        materiales.insertarFinal(material("MP-06", "Hilo elástico 0.8mm", "Hilo/Elástico", 60, "metros", 15));
-        materiales.insertarFinal(material("MP-07", "Dije plata", "Dije/Herraje", 18, "piezas", 10));
-        materiales.insertarFinal(material("MP-08", "Bolsa de empaque", "Empaque", 40, "piezas", 20));
-
-        Pulsera p1 = pulsera("001", "Pulsera Energía Oscura", "Ónix mate", "Clásico", "M",
-                "Ónix mate de 8mm con elástico reforzado", 350, 12, 5);
-        p1.agregarInsumo("MP-01", 21);
-        p1.agregarInsumo("MP-06", 0.5);
-        pulseras.insertarInicio(p1);
-
-        Pulsera p2 = pulsera("002", "Pulsera Noche Profunda", "Obsidiana", "Trenzado", "L",
-                "Obsidiana con acabado trenzado", 420, 8, 4);
-        p2.agregarInsumo("MP-02", 23);
-        p2.agregarInsumo("MP-06", 0.5);
-        pulseras.insertarInicio(p2);
-
-        Pulsera p3 = pulsera("003", "Pulsera Amor Suave", "Cuarzo rosa", "Clásico", "S",
-                "Cuarzo rosa para uso diario", 380, 3, 5);
-        p3.agregarInsumo("MP-03", 19);
-        p3.agregarInsumo("MP-06", 0.5);
-        pulseras.insertarInicio(p3);
-
-        Pulsera p4 = pulsera("004", "Pulsera Calma Violeta", "Amatista", "Con dije", "M",
-                "Amatista con dije de plata", 450, 10, 4);
-        p4.agregarInsumo("MP-04", 21);
-        p4.agregarInsumo("MP-07", 1);
-        p4.agregarInsumo("MP-06", 0.5);
-        pulseras.insertarInicio(p4);
-
-        Pulsera p5 = pulsera("005", "Pulsera Tierra Viva", "Ágata", "Clásico", "L",
-                "Ágata natural en tonos tierra", 390, 15, 5);
-        p5.agregarInsumo("MP-05", 23);
-        p5.agregarInsumo("MP-06", 0.5);
-        pulseras.insertarInicio(p5);
-
-        Pulsera p6 = pulsera("006", "Pulsera Sombra Mate", "Ónix mate", "Con dije", "L",
-                "Ónix mate con dije de plata", 410, 0, 3);
-        p6.agregarInsumo("MP-01", 23);
-        p6.agregarInsumo("MP-07", 1);
-        p6.agregarInsumo("MP-06", 0.5);
-        pulseras.insertarInicio(p6);
-
-        Pulsera p7 = pulsera("007", "Pulsera Aurora", "Cuarzo rosa", "Ajustable", "Ajustable",
-                "Cuarzo rosa con cierre ajustable", 360, 9, 4);
-        p7.agregarInsumo("MP-03", 20);
-        p7.agregarInsumo("MP-06", 0.5);
-        pulseras.insertarInicio(p7);
-
-        Pulsera p8 = pulsera("008", "Pulsera Eclipse", "Obsidiana", "Trenzado", "M",
-                "Obsidiana trenzada talla mediana", 400, 7, 4);
-        p8.agregarInsumo("MP-02", 21);
-        p8.agregarInsumo("MP-06", 0.5);
-        pulseras.insertarInicio(p8);
-
-        LocalDateTime ahora = LocalDateTime.now();
-        semillaVenta(ahora.minusDays(25).withHour(11).withMinute(20), "Efectivo", vendedor,
-                new String[]{"001", "003"}, new int[]{2, 1});
-        semillaVenta(ahora.minusDays(18).withHour(16).withMinute(5), "Tarjeta", admin,
-                new String[]{"004", "005"}, new int[]{1, 2});
-        semillaVenta(ahora.minusDays(12).withHour(12).withMinute(40), "Transferencia", vendedor,
-                new String[]{"002", "007"}, new int[]{1, 2});
-        semillaVenta(ahora.minusDays(9).withHour(10).withMinute(15), "Efectivo", vendedor,
-                new String[]{"001"}, new int[]{3});
-        semillaVenta(ahora.minusDays(6).withHour(17).withMinute(30), "Tarjeta", admin,
-                new String[]{"005", "008", "006"}, new int[]{1, 1, 2});
-        semillaVenta(ahora.minusDays(4).withHour(13).withMinute(10), "Efectivo", vendedor,
-                new String[]{"003", "007"}, new int[]{2, 1});
-        semillaVenta(ahora.minusDays(2).withHour(15).withMinute(45), "Efectivo", vendedor,
-                new String[]{"001", "004"}, new int[]{2, 2});
-        semillaVenta(ahora.minusDays(1).withHour(11).withMinute(0), "Tarjeta", admin,
-                new String[]{"002", "008"}, new int[]{2, 1});
-        semillaVenta(ahora.minusMinutes(40), "Efectivo", vendedor,
-                new String[]{"001", "005"}, new int[]{1, 1});
-        semillaVenta(ahora.minusMinutes(10), "Tarjeta", admin,
-                new String[]{"004", "007"}, new int[]{1, 1});
-
-        actualizarAlertas();
-    }
-
-    private MateriaPrima material(String id, String nombre, String categoria, double cantidad, String unidad, double minimo) {
-        MateriaPrima m = new MateriaPrima();
-        m.setId(id);
-        m.setNombre(nombre);
-        m.setCategoria(categoria);
-        m.setCantidadDisponible(cantidad);
-        m.setUnidadMedida(unidad);
-        m.setStockMinimo(minimo);
-        return m;
-    }
-
-    private Pulsera pulsera(String codigo, String nombre, String piedra, String diseno, String talla,
-                            String descripcion, double precio, int stock, int minimo) {
-        Pulsera p = new Pulsera();
-        p.setCodigo(codigo);
-        p.setNombre(nombre);
-        p.setTipoPiedra(piedra);
-        p.setDiseno(diseno);
-        p.setTalla(talla);
-        p.setDescripcion(descripcion);
-        p.setPrecioVenta(precio);
-        p.setStockActual(stock);
-        p.setStockMinimo(minimo);
-        return p;
-    }
-
-    private void semillaVenta(LocalDateTime fecha, String metodo, Usuario vendedor, String[] codigos, int[] cantidades) {
-        ListaSimple<DetalleVenta> detalles = new ListaSimple<>();
-        int i = 0;
-        while (i < codigos.length) {
-            Pulsera p = buscarPulsera(codigos[i]);
-            detalles.insertarFinal(new DetalleVenta(p.getCodigo(), p.getNombre(), p.getTipoPiedra(), cantidades[i], p.getPrecioVenta()));
-            i++;
-        }
-        Venta venta = new Venta(siguienteIdVenta(), fecha, detalles, metodo, vendedor.getId());
-        ventas.push(venta);
-        Nodo<DetalleVenta> actual = detalles.inicio;
-        while (actual != null) {
-            registrar(fecha, "Salida", "Pulsera", actual.dato.getCodigoPulsera(), "Venta " + venta.getId(), actual.dato.getCantidad(), vendedor.getNombre());
-            actual = actual.siguiente;
-        }
     }
 }

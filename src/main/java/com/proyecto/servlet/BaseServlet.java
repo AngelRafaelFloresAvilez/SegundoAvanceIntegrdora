@@ -13,7 +13,18 @@ import java.io.IOException;
 public abstract class BaseServlet extends HttpServlet {
 
     protected Almacen almacen() {
-        return (Almacen) getServletContext().getAttribute("almacen");
+        Almacen almacen = (Almacen) getServletContext().getAttribute("almacen");
+        if (almacen == null) {
+            // Si Oracle no estaba listo al arrancar, se intenta conectar otra vez aquí
+            synchronized (getServletContext()) {
+                almacen = (Almacen) getServletContext().getAttribute("almacen");
+                if (almacen == null) {
+                    almacen = new Almacen();
+                    getServletContext().setAttribute("almacen", almacen);
+                }
+            }
+        }
+        return almacen;
     }
 
     protected Usuario usuario(HttpServletRequest req) {

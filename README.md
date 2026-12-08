@@ -1,7 +1,7 @@
 # Stock Stone - Segundo avance
 
 Sistema de control de inventario y ventas para pulseras artesanales.
-Proyecto Jakarta EE (Servlets + JSP + JSTL), Maven, Java 21, Tomcat 10.1.
+Proyecto Jakarta EE (Servlets + JSP + JSTL), Maven, Java 21, Tomcat 10.1, base de datos Oracle (JDBC, driver `ojdbc11`).
 
 ## Cuentas de prueba
 
@@ -9,6 +9,16 @@ Proyecto Jakarta EE (Servlets + JSP + JSTL), Maven, Java 21, Tomcat 10.1.
 |---------------|---------------------------|---------------|
 | Administrador | admin@stockstone.com      | admin123      |
 | Vendedor      | vendedor@stockstone.com   | vendedor123   |
+
+## Base de datos Oracle (hacer una vez)
+
+1. Instala Oracle Database **XE 21c** (Windows) u **Oracle Free 23ai**, y SQL Developer.
+2. En SQL Developer conéctate como `SYSTEM` a la PDB (servicio `XEPDB1` en XE 21c, `FREEPDB1` en Free 23ai) y ejecuta `bd/01_crear_usuario.sql` (F5). Crea el usuario `stockstone` / `stockstone`.
+3. Revisa `src/main/resources/bd.properties`. Por defecto apunta a `jdbc:oracle:thin:@//localhost:1521/XEPDB1`; si usas Oracle Free cambia `XEPDB1` por `FREEPDB1`.
+   También se puede cambiar sin tocar el archivo con las variables de entorno `STOCKSTONE_BD_URL`, `STOCKSTONE_BD_USUARIO` y `STOCKSTONE_BD_PASSWORD`.
+4. No hace falta crear tablas: la primera vez que arranca, la aplicación ejecuta `src/main/resources/bd/stockstone.sql` (tablas + datos de ejemplo). Ese mismo script se puede correr a mano en SQL Developer conectado como `stockstone`.
+
+Si Oracle no está prendido o los datos de conexión están mal, la pantalla de login muestra el error de conexión.
 
 ## Cómo importarlo y ejecutarlo en IntelliJ IDEA
 
@@ -29,8 +39,19 @@ Alternativa sin IntelliJ: `mvn clean package` y copiar `target/SegundoAvanceInte
 
 ## Datos
 
-Los datos viven en memoria (lista enlazada, pila y cola propias) y se cargan con datos de ejemplo al arrancar.
-Al reiniciar Tomcat vuelven al estado inicial, lo que sirve para repetir la demostración del video.
+Los datos se guardan en Oracle. Al arrancar, `Almacen` los lee (clase `Repositorio`) y llena las estructuras propias:
+catálogos en `ListaSimple`, ventas y bitácora en `Pila`, alertas en el TAD `ColaAlertas`. Todas las pantallas trabajan sobre esas estructuras.
+Cada operación (venta, producción, alta, edición, baja, reabastecimiento) se guarda en Oracle en una sola transacción,
+junto con sus movimientos de bitácora y el contenido de la cola de alertas (tabla `ALERTA`, con la posición de cada alerta en la cola).
+Si Oracle rechaza el cambio, se deshace y las estructuras se vuelven a cargar desde la base de datos.
+
+Tablas: `USUARIO`, `PULSERA`, `RECETA`, `MATERIA_PRIMA`, `VENTA`, `DETALLE_VENTA`, `MOVIMIENTO`, `ALERTA`.
+
+**Volver a los datos de ejemplo** (por ejemplo antes de grabar el video): ejecuta `bd/02_borrar_tablas.sql` conectado como `stockstone`
+y reinicia Tomcat; la aplicación vuelve a crear las tablas con los datos iniciales.
+
+**En Mac con VS Code:** la tarea *Stock Stone: correr* (`Cmd+Shift+B`) prende Oracle Free en Docker (contenedor `stockstone-oracle`),
+compila y arranca Tomcat 10.1 en `http://localhost:8080/` (ver `.vscode/correr-mac.sh`).
 
 ## Estructura
 
@@ -38,9 +59,16 @@ Al reiniciar Tomcat vuelven al estado inicial, lo que sirve para repetir la demo
 src/main/java/com/proyecto
   modelo/        Pulsera, MateriaPrima, Venta, DetalleVenta, Usuario, Insumo, Movimiento, Alerta, FilaReporte
   estructuras/   Nodo, ListaSimple (lista enlazada), Pila y Cola (implementaciones propias) + TAD ColaAlertas
-  servicio/      Almacen (reglas de negocio y datos), Algoritmos (burbuja y búsqueda binaria), NegocioException
+  servicio/      Almacen (reglas de negocio y estructuras), Algoritmos (burbuja y búsqueda binaria), NegocioException,
+                 BaseDatos (conexión a Oracle y creación de tablas), Repositorio (consultas JDBC)
   servlet/       BaseServlet, InicioListener, Login, Logout, Dashboard, Pulseras, MateriaPrima, Ventas, Reportes
   filtro/        AutenticacionFilter (sesión y permisos por rol)
+src/main/resources
+  bd.properties        URL, usuario y contraseña de Oracle
+  bd/stockstone.sql    tablas y datos de ejemplo
+bd/
+  01_crear_usuario.sql   crea el usuario STOCKSTONE (como SYSTEM)
+  02_borrar_tablas.sql   regresa a los datos de ejemplo
 src/main/webapp
   css/estilos.css, js/app.js, index.jsp
   WEB-INF/vistas/  login, inicio, pulseras, materia-prima, ventas, reportes (+ fragmentos)

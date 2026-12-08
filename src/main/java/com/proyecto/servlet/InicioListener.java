@@ -10,6 +10,11 @@ public class InicioListener implements ServletContextListener {
 
     @Override
     public void contextInitialized(ServletContextEvent evento) {
-        evento.getServletContext().setAttribute("almacen", new Almacen());
+        try {
+            evento.getServletContext().setAttribute("almacen", new Almacen());
+        } catch (IllegalStateException e) {
+            // Oracle no respondió: se vuelve a intentar en la primera petición (ver BaseServlet.almacen)
+            evento.getServletContext().log(e.getMessage());
+        }
     }
 }
