@@ -298,16 +298,15 @@ public class Repositorio {
 
     public void insertarMovimiento(Connection c, Movimiento m) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO movimiento (id, fecha, tipo, categoria, referencia, detalle, cantidad, usuario) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
-            ps.setLong(1, siguiente(c, "movimiento", "id"));
-            ps.setTimestamp(2, Timestamp.valueOf(m.getFecha()));
-            ps.setString(3, m.getTipo());
-            ps.setString(4, m.getCategoria());
-            ps.setString(5, m.getReferencia());
-            ps.setString(6, m.getDetalle());
-            ps.setDouble(7, m.getCantidad());
-            ps.setString(8, m.getUsuario());
+                "INSERT INTO movimiento (fecha, tipo, categoria, referencia, detalle, cantidad, usuario) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+            ps.setTimestamp(1, Timestamp.valueOf(m.getFecha()));
+            ps.setString(2, m.getTipo());
+            ps.setString(3, m.getCategoria());
+            ps.setString(4, m.getReferencia());
+            ps.setString(5, m.getDetalle());
+            ps.setDouble(6, m.getCantidad());
+            ps.setString(7, m.getUsuario());
             ps.executeUpdate();
         }
     }
@@ -335,7 +334,7 @@ public class Repositorio {
         }
     }
 
-    /** Siguiente número libre de una columna numérica (ORDEN de catálogos, ID de movimientos). */
+    /** Siguiente número libre de la columna ORDEN de los catálogos. */
     private long siguiente(Connection c, String tabla, String columna) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("SELECT NVL(MAX(" + columna + "), 0) + 1 FROM " + tabla);
              ResultSet rs = ps.executeQuery()) {

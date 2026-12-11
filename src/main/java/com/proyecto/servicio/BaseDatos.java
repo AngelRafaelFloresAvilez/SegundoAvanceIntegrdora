@@ -7,56 +7,30 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.Properties;
 
 /**
- * Conexión a Oracle. Lee la URL, el usuario y la contraseña de bd.properties
- * (src/main/resources). Cada uno se puede cambiar sin tocar el archivo con las
- * variables de entorno STOCKSTONE_BD_URL, STOCKSTONE_BD_USUARIO y STOCKSTONE_BD_PASSWORD.
+ * Conexión a Oracle Cloud (Autonomous Database) con Wallet. Los datos de conexión
+ * están en {@link ConexionOracle}.
  */
 public class BaseDatos {
 
     private static final String SCRIPT = "/bd/stockstone.sql";
 
-    private final String url;
-    private final String usuario;
-    private final String password;
+    private final ConexionOracle conexion;
 
     public BaseDatos() {
-        Properties props = new Properties();
-        try (InputStream in = BaseDatos.class.getResourceAsStream("/bd.properties")) {
-            if (in != null) {
-                props.load(new java.io.InputStreamReader(in, StandardCharsets.UTF_8));
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException("No se pudo leer bd.properties", e);
-        }
-        url = valor("STOCKSTONE_BD_URL", props.getProperty("bd.url"));
-        usuario = valor("STOCKSTONE_BD_USUARIO", props.getProperty("bd.usuario"));
-        password = valor("STOCKSTONE_BD_PASSWORD", props.getProperty("bd.password"));
-        if (url == null || url.isBlank()) {
-            throw new IllegalStateException("Falta bd.url en bd.properties");
-        }
-        // En Tomcat el driver vive en WEB-INF/lib y DriverManager no lo descubre solo: hay que cargarlo.
-        if (url.startsWith("jdbc:oracle:")) {
-            try {
-                Class.forName("oracle.jdbc.OracleDriver");
-            } catch (ClassNotFoundException e) {
-                throw new IllegalStateException("No se encontró el driver de Oracle (ojdbc11)", e);
-            }
-        }
+        conexion = new ConexionOracle();
     }
 
     public Connection conectar() throws SQLException {
-        return DriverManager.getConnection(url, usuario, password);
+        return conexion.conectar();
     }
 
     public String getUrl() {
-        return url;
+        return conexion.getUrl();
     }
 
     /**
@@ -150,10 +124,5 @@ public class BaseDatos {
             i++;
         }
         return sentencias;
-    }
-
-    private static String valor(String variable, String porDefecto) {
-        String env = System.getenv(variable);
-        return env != null && !env.isBlank() ? env : porDefecto;
     }
 }

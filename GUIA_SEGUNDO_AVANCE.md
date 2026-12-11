@@ -146,7 +146,7 @@ FIN FUNCION
 
 # PARTE B. VIDEO (aprox. 5 a 6 minutos)
 
-**Antes de grabar:** ejecuta `bd/02_borrar_tablas.sql` (como `stockstone`) y reinicia Tomcat para que los datos estén en su estado inicial. Ten abierto en IntelliJ los archivos `ListaSimple.java`, `Pila.java`, `Cola.java`, `ColaAlertas.java`, `Algoritmos.java` y `Almacen.java`.
+**Antes de grabar:** vuelve a correr `bd/database_oracle.sql` en Database Actions (como `ADMIN`) para que los datos estén en su estado inicial. Ten abierto en IntelliJ los archivos `ListaSimple.java`, `Pila.java`, `Cola.java`, `ColaAlertas.java`, `Algoritmos.java` y `Almacen.java`.
 
 ## Parte 1. Navegación entre pantallas (mínimo 4)
 
@@ -175,7 +175,7 @@ Inventario de pulseras > botón `+` de la `006 - Pulsera Sombra Mate` > 5 unidad
 - Resultado: stock de 006 pasa de 0 a 5 (mayor a su mínimo de 3), se descuentan MP-01 (-115), MP-07 (-5) y MP-06 (-2.5) y la alerta de la 006 **sale** de la cola. Mostrarlo en Materia prima y en Reportes (la cola baja a 3).
 
 **D. Los datos quedan en Oracle (opcional, 30 segundos):**
-En SQL Developer, conexión `stockstone`: `SELECT * FROM venta ORDER BY fecha DESC;` muestra la venta nueva, `SELECT codigo, stock_actual FROM pulsera;` los stocks actualizados y `SELECT * FROM alerta ORDER BY posicion;` la cola de alertas en el mismo orden que la pantalla de Reportes. Reiniciar Tomcat y mostrar que todo sigue igual.
+En Oracle Cloud, Database Actions > SQL como `ADMIN`: `SELECT * FROM venta ORDER BY fecha DESC;` muestra la venta nueva, `SELECT codigo, stock_actual FROM pulsera;` los stocks actualizados y `SELECT * FROM alerta ORDER BY posicion;` la cola de alertas en el mismo orden que la pantalla de Reportes. Reiniciar Tomcat y mostrar que todo sigue igual.
 
 (Opcional, 20 segundos: cerrar sesión, entrar como `vendedor@stockstone.com` / `vendedor123` y mostrar que el menú no tiene Materia prima ni Reportes.)
 

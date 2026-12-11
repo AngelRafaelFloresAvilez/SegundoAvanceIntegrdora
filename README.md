@@ -10,15 +10,17 @@ Proyecto Jakarta EE (Servlets + JSP + JSTL), Maven, Java 21, Tomcat 10.1, base d
 | Administrador | admin@stockstone.com      | admin123      |
 | Vendedor      | vendedor@stockstone.com   | vendedor123   |
 
-## Base de datos Oracle (hacer una vez)
+## Base de datos: Oracle Cloud (Autonomous Database) con Wallet (hacer una vez)
 
-1. Instala Oracle Database **XE 21c** (Windows) u **Oracle Free 23ai**, y SQL Developer.
-2. En SQL Developer conéctate como `SYSTEM` a la PDB (servicio `XEPDB1` en XE 21c, `FREEPDB1` en Free 23ai) y ejecuta `bd/01_crear_usuario.sql` (F5). Crea el usuario `stockstone` / `stockstone`.
-3. Revisa `src/main/resources/bd.properties`. Por defecto apunta a `jdbc:oracle:thin:@//localhost:1521/XEPDB1`; si usas Oracle Free cambia `XEPDB1` por `FREEPDB1`.
-   También se puede cambiar sin tocar el archivo con las variables de entorno `STOCKSTONE_BD_URL`, `STOCKSTONE_BD_USUARIO` y `STOCKSTONE_BD_PASSWORD`.
-4. No hace falta crear tablas: la primera vez que arranca, la aplicación ejecuta `src/main/resources/bd/stockstone.sql` (tablas + datos de ejemplo). Ese mismo script se puede correr a mano en SQL Developer conectado como `stockstone`.
+1. En Oracle Cloud: **Autonomous Database > Database connection > Download wallet** y descomprime el zip en una carpeta,
+   por ejemplo `C:\Users\Mi Nombre\wallet` (puede tener espacios).
+2. Abre `src/main/java/com/proyecto/servicio/ConexionOracle.java` y llena las 4 constantes de arriba:
+   `RUTA_WALLET`, `ALIAS_TNS` (un alias de `tnsnames.ora`, por ejemplo `midb_high`), `USUARIO` (`ADMIN`) y `PASSWORD`.
+3. En **Database Actions > SQL** (como `ADMIN`) pega `bd/database_oracle.sql` y presiona **Run Script (F5)**.
+   Si no lo haces, la aplicación crea las tablas y los datos de ejemplo sola la primera vez que arranca.
 
-Si Oracle no está prendido o los datos de conexión están mal, la pantalla de login muestra el error de conexión.
+El driver `ojdbc11-production` (Maven) ya incluye las librerías del Wallet (`oraclepki`, `osdt_core`, `osdt_cert`).
+Si los datos de conexión están mal, la pantalla de login muestra el error de conexión.
 
 ## Cómo importarlo y ejecutarlo en IntelliJ IDEA
 
@@ -47,11 +49,8 @@ Si Oracle rechaza el cambio, se deshace y las estructuras se vuelven a cargar de
 
 Tablas: `USUARIO`, `PULSERA`, `RECETA`, `MATERIA_PRIMA`, `VENTA`, `DETALLE_VENTA`, `MOVIMIENTO`, `ALERTA`.
 
-**Volver a los datos de ejemplo** (por ejemplo antes de grabar el video): ejecuta `bd/02_borrar_tablas.sql` conectado como `stockstone`
-y reinicia Tomcat; la aplicación vuelve a crear las tablas con los datos iniciales.
+**Volver a los datos de ejemplo** (por ejemplo antes de grabar el video): vuelve a correr `bd/database_oracle.sql` en Database Actions como `ADMIN`.
 
-**En Mac con VS Code:** la tarea *Stock Stone: correr* (`Cmd+Shift+B`) prende Oracle Free en Docker (contenedor `stockstone-oracle`),
-compila y arranca Tomcat 10.1 en `http://localhost:8080/` (ver `.vscode/correr-mac.sh`).
 
 ## Estructura
 
@@ -60,14 +59,13 @@ src/main/java/com/proyecto
   modelo/        Pulsera, MateriaPrima, Venta, DetalleVenta, Usuario, Insumo, Movimiento, Alerta, FilaReporte
   estructuras/   Nodo, ListaSimple (lista enlazada), Pila y Cola (implementaciones propias) + TAD ColaAlertas
   servicio/      Almacen (reglas de negocio y estructuras), Algoritmos (burbuja y búsqueda binaria), NegocioException,
-                 BaseDatos (conexión a Oracle y creación de tablas), Repositorio (consultas JDBC)
+                 ConexionOracle (datos del Wallet), BaseDatos (conexión y creación de tablas), Repositorio (consultas JDBC)
   servlet/       BaseServlet, InicioListener, Login, Logout, Dashboard, Pulseras, MateriaPrima, Ventas, Reportes
   filtro/        AutenticacionFilter (sesión y permisos por rol)
 src/main/resources
-  bd.properties        URL, usuario y contraseña de Oracle
   bd/stockstone.sql    tablas y datos de ejemplo
 bd/
-  01_crear_usuario.sql   crea el usuario STOCKSTONE (como SYSTEM)
+  database_oracle.sql    script completo para Oracle Cloud (tablas + datos)
   02_borrar_tablas.sql   regresa a los datos de ejemplo
 src/main/webapp
   css/estilos.css, js/app.js, index.jsp

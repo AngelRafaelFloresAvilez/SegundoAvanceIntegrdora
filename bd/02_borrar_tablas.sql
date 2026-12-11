@@ -1,6 +1,7 @@
 -- Regresa la base de datos a su estado inicial (útil antes de grabar el video).
--- Ejecutar conectado como STOCKSTONE y después reiniciar Tomcat:
+-- Ejecutar en Oracle Cloud (Database Actions > SQL) conectado como ADMIN y después reiniciar Tomcat:
 -- al arrancar, la aplicación vuelve a crear las tablas con los datos de ejemplo.
+-- (También puedes simplemente volver a correr bd/database_oracle.sql.)
 
 DROP TABLE alerta PURGE;
 DROP TABLE movimiento PURGE;
