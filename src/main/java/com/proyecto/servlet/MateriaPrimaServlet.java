@@ -39,7 +39,7 @@ public class MateriaPrimaServlet extends BaseServlet {
                 almacen().actualizarMaterial(m, usuario(req));
                 exito(req, "Material " + m.getId() + " actualizado correctamente");
             } else if (accion.equals("reabastecer")) {
-                double cantidad = Double.parseDouble(param(req, "cantidad"));
+                double cantidad = decimal(param(req, "cantidad"), "La cantidad a reabastecer");
                 almacen().reabastecer(param(req, "id"), cantidad, usuario(req));
                 exito(req, "Stock reabastecido correctamente");
             } else if (accion.equals("eliminar")) {
@@ -62,11 +62,15 @@ public class MateriaPrimaServlet extends BaseServlet {
         m.setNombre(texto(req, "nombre"));
         m.setCategoria(param(req, "categoria"));
         m.setUnidadMedida(param(req, "unidadMedida"));
+        // Los obligatorios de texto se revisan primero, en el mismo orden que el formulario
+        if (m.getNombre().isEmpty()) {
+            throw new NegocioException("El nombre del insumo es obligatorio");
+        }
         try {
-            m.setStockMinimo(Double.parseDouble(param(req, "stockMinimo")));
+            m.setStockMinimo(decimal(param(req, "stockMinimo"), "El stock mínimo"));
             String cantidad = param(req, "cantidadDisponible");
             if (!cantidad.isEmpty()) {
-                m.setCantidadDisponible(Double.parseDouble(cantidad));
+                m.setCantidadDisponible(decimal(cantidad, "La cantidad inicial"));
             }
         } catch (NumberFormatException e) {
             throw new NegocioException("Verifica que las cantidades sean números válidos");

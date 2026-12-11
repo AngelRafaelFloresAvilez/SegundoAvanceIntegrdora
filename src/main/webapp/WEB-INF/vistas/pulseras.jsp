@@ -99,7 +99,7 @@
     <div class="modal" id="modalPulsera">
         <div class="modal-caja">
             <h2 id="tituloPulsera">Nueva pulsera</h2>
-            <form id="formPulsera" novalidate onsubmit="return validarPulseraForm(this)" method="post" action="${ctx}/pulseras"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
+            <form id="formPulsera" novalidate onsubmit="return validarPulseraForm(this)" method="post" action="${ctx}/pulseras" data-piezas="<c:forEach var='m' items='${materiales}'><c:if test='${m.unidadMedida == "piezas"}'><c:out value='${m.id}'/>,</c:if></c:forEach>"><input type="hidden" name="csrf" value="${sessionScope.csrf}">
                 <input type="hidden" name="accion" value="crear">
                 <div class="campos">
                     <div class="campo">
@@ -149,7 +149,7 @@
                     <div class="campo completo">
                         <label>Receta de insumos (opcional)</label>
                         <input type="text" name="receta" placeholder="MP-01:21, MP-06:0.5">
-                        <div class="ayuda">Formato: ID del material:cantidad por pulsera, separados por coma</div>
+                        <div class="ayuda">Formato: ID del material:cantidad por pulsera, separados por coma. Los materiales que se miden en piezas llevan cantidad entera (MP-01:21); los de metros o gramos admiten hasta 2 decimales (MP-06:0.5).</div>
                     </div>
                 </div>
                 <div class="modal-pie">

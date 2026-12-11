@@ -50,20 +50,29 @@ public class Almacen {
     private ListaSimple<Movimiento> movimientosPendientes = new ListaSimple<>();
 
     public Almacen() {
-        try {
-            bd.inicializar();
-            cargar();
+        // Una sola conexión para preparar el esquema y cargar los datos al arrancar
+        try (Connection c = bd.conectar()) {
+            bd.inicializar(c);
+            cargar(c);
         } catch (SQLException e) {
             throw new IllegalStateException("No se pudo conectar a la base de datos Oracle (" + bd.getUrl()
                     + "): " + e.getMessage(), e);
         }
     }
 
+    /** Vuelve a cargar todo desde Oracle con una conexión nueva (se usa después de un error). */
+    private void cargar() throws SQLException {
+        try (Connection c = bd.conectar()) {
+            cargar(c);
+        }
+    }
+
     /**
      * Llena las estructuras de datos con lo que hay en Oracle:
      * catálogos en las ListaSimple, ventas y bitácora en las Pila y alertas en la ColaAlertas.
+     * Lee y guarda la cola de alertas con la misma conexión; no la cierra.
      */
-    private void cargar() throws SQLException {
+    private void cargar(Connection c) throws SQLException {
         usuarios = new ListaSimple<>();
         pulseras = new ListaSimple<>();
         materiales = new ListaSimple<>();
@@ -71,23 +80,19 @@ public class Almacen {
         bitacora = new Pila<>();
         alertas = new ColaAlertas();
         movimientosPendientes = new ListaSimple<>();
-        try (Connection c = bd.conectar()) {
+        c.setAutoCommit(false);
+        try {
             repo.cargarUsuarios(c, usuarios);
             repo.cargarMateriales(c, materiales);
             repo.cargarPulseras(c, pulseras);
             contadorVentas = repo.cargarVentas(c, ventas);
             repo.cargarMovimientos(c, bitacora);
             repo.cargarAlertas(c, alertas);
-        }
-        // Revisa existencias (por si alguien cambió datos directo en la BD) y guarda la cola resultante
-        actualizarAlertas();
-        Connection c = bd.conectar();
-        c.setAutoCommit(false);
-        try {
-            confirmar(c);
+            // Revisa existencias (por si alguien cambió datos directo en la BD) y guarda la cola resultante
+            actualizarAlertas();
+            guardarPendientes(c);
         } catch (SQLException e) {
             c.rollback();
-            c.close();
             throw e;
         }
     }
@@ -108,6 +113,12 @@ public class Almacen {
      * cola de alertas, y confirma la transacción (todo se guarda o no se guarda nada).
      */
     private void confirmar(Connection c) throws SQLException {
+        guardarPendientes(c);
+        c.close();
+    }
+
+    /** Guarda los movimientos pendientes y la cola de alertas, y hace commit sin cerrar la conexión. */
+    private void guardarPendientes(Connection c) throws SQLException {
         Nodo<Movimiento> actual = movimientosPendientes.inicio;
         while (actual != null) {
             repo.insertarMovimiento(c, actual.dato);
@@ -115,7 +126,6 @@ public class Almacen {
         }
         repo.guardarAlertas(c, alertas);
         c.commit();
-        c.close();
         movimientosPendientes = new ListaSimple<>();
     }
 
@@ -400,6 +410,21 @@ public class Almacen {
             actual = actual.siguiente;
         }
         return null;
+    }
+
+    /**
+     * Regresa el ID tal como está registrado aunque se escriba con otras mayúsculas
+     * (mp-01 -> MP-01). Si no existe, regresa el texto sin cambios.
+     */
+    public String idMaterialRegistrado(String id) {
+        Nodo<MateriaPrima> actual = materiales.inicio;
+        while (actual != null) {
+            if (actual.dato.getId().equalsIgnoreCase(id)) {
+                return actual.dato.getId();
+            }
+            actual = actual.siguiente;
+        }
+        return id;
     }
 
     public synchronized void crearMaterial(MateriaPrima nuevo, Usuario usuario) throws NegocioException {
@@ -833,9 +858,12 @@ public class Almacen {
         Nodo<Insumo> actual = p.getReceta().inicio;
         while (actual != null) {
             String id = actual.dato.getIdMaterial();
-            if (buscarMaterial(id) == null) {
+            MateriaPrima material = buscarMaterial(id);
+            if (material == null) {
                 throw new NegocioException("La receta usa un material que no existe: " + id);
             }
+            validarPiezas(material.getUnidadMedida(), actual.dato.getCantidadRequerida(),
+                    "La cantidad de " + id + " (" + material.getNombre() + ") en la receta");
             if (usados.buscar(id)) {
                 throw new NegocioException("La receta tiene el material " + id + " repetido; súmalo en un solo renglón");
             }

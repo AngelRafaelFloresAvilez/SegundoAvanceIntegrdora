@@ -36,9 +36,9 @@ public class BaseDatos {
     /**
      * Prepara el esquema la primera vez: crea las tablas que falten (en Oracle cada CREATE
      * se confirma solo) y, si la tabla USUARIO está vacía, carga los datos de ejemplo
-     * en una sola transacción.
+     * en una sola transacción. Usa la conexión que recibe y no la cierra.
      */
-    public void inicializar() throws SQLException {
+    public void inicializar(Connection c) throws SQLException {
         ListaSimple<String> crear = new ListaSimple<>();
         ListaSimple<String> datos = new ListaSimple<>();
         Nodo<String> sentencia = leerScript().inicio;
@@ -50,19 +50,17 @@ public class BaseDatos {
             }
             sentencia = sentencia.siguiente;
         }
-        try (Connection c = conectar()) {
-            if (!existeTabla(c, "USUARIO")) {
-                ejecutar(c, crear);
-            }
-            if (tablaVacia(c, "usuario")) {
-                c.setAutoCommit(false);
-                try {
-                    ejecutar(c, datos);
-                    c.commit();
-                } catch (SQLException e) {
-                    c.rollback();
-                    throw e;
-                }
+        if (!existeTabla(c, "USUARIO")) {
+            ejecutar(c, crear);
+        }
+        if (tablaVacia(c, "usuario")) {
+            c.setAutoCommit(false);
+            try {
+                ejecutar(c, datos);
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
             }
         }
     }

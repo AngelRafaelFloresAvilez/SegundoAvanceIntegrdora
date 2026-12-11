@@ -64,7 +64,28 @@ function nuevoMaterial() {
     document.getElementById('grupoCantidad').style.display = '';
     f.cantidadDisponible.disabled = false;
     f.cantidadDisponible.value = '0';
+    ajustarUnidadMaterial(f);
     abrirModal('modalMaterial');
+}
+
+/* Las piezas se cuentan en enteros; metros y gramos admiten hasta 2 decimales. */
+function pasoUnidad(unidad) {
+    return unidad === 'piezas' ? '1' : '0.01';
+}
+
+function textoUnidad(unidad) {
+    return unidad === 'piezas'
+        ? 'En piezas: solo números enteros (ejemplo: 25)'
+        : 'En ' + unidad + ': hasta 2 decimales (ejemplo: 12.5)';
+}
+
+function ajustarUnidadMaterial(f) {
+    var unidad = f.unidadMedida.value;
+    f.cantidadDisponible.step = pasoUnidad(unidad);
+    f.stockMinimo.step = pasoUnidad(unidad);
+    f.querySelectorAll('.unidad-ayuda').forEach(function (ayuda) {
+        ayuda.textContent = textoUnidad(unidad);
+    });
 }
 
 function editarMaterial(btn) {
@@ -78,9 +99,10 @@ function editarMaterial(btn) {
     f.nombre.value = d.nombre;
     f.categoria.value = d.categoria;
     f.unidadMedida.value = d.unidad;
-    f.stockMinimo.value = d.minimo;
+    f.stockMinimo.value = String(parseFloat(d.minimo));
     document.getElementById('grupoCantidad').style.display = 'none';
     f.cantidadDisponible.disabled = true;
+    ajustarUnidadMaterial(f);
     abrirModal('modalMaterial');
 }
 
@@ -89,6 +111,9 @@ function reabastecerMaterial(btn) {
     var f = document.getElementById('formReabastecer');
     f.elements['id'].value = d.id;
     f.cantidad.value = '';
+    f.cantidad.step = pasoUnidad(d.unidad);
+    f.cantidad.min = pasoUnidad(d.unidad);
+    document.getElementById('ayudaReabastecer').textContent = textoUnidad(d.unidad);
     document.getElementById('textoReabastecer').textContent = d.id + ' - ' + d.nombre + ' (' + d.unidad + ')';
     abrirModal('modalReabastecer');
 }
@@ -223,7 +248,8 @@ function validarPulseraForm(f) {
     if (!error && (piedra.length > 50 || !SOLO_LETRAS.test(piedra))) error = 'El tipo de piedra solo admite letras y espacios (máximo 50)';
     if (!error && diseno && (diseno.length > 30 || !LETRAS_NUMEROS.test(diseno))) error = 'El diseño solo admite letras, números y espacios (máximo 30)';
     error = error || revisarNumero(f.precioVenta.value.trim(), 'El precio', 0.01, 1000000, false);
-    if (!error && f.accion.value === 'crear') error = revisarNumero(f.stockActual.value.trim(), 'Las existencias iniciales', 0, 1000000, true);
+    // Existencias iniciales es opcional: vacío cuenta como 0 (igual que en el servidor)
+    if (!error && f.accion.value === 'crear' && f.stockActual.value.trim() !== '') error = revisarNumero(f.stockActual.value.trim(), 'Las existencias iniciales', 0, 1000000, true);
     error = error || revisarNumero(f.stockMinimo.value.trim(), 'El stock mínimo', 0, 1000000, true);
     if (!error && f.descripcion.value.length > 400) error = 'La descripción admite máximo 400 caracteres';
     var receta = f.receta.value.trim();
@@ -232,11 +258,15 @@ function validarPulseraForm(f) {
             error = 'La receta debe tener el formato MP-01:21, MP-06:0.5';
         } else {
             var vistos = {};
+            var enPiezas = (f.dataset.piezas || '').toUpperCase().split(',');
             receta.split(',').forEach(function (par) {
                 var id = par.split(':')[0].trim().toUpperCase();
                 var cantidad = parseFloat(par.split(':')[1]);
                 if (!error && vistos[id]) error = 'La receta tiene el material ' + id + ' repetido; súmalo en un solo renglón';
                 if (!error && cantidad <= 0) error = 'Las cantidades de la receta deben ser mayores a cero';
+                if (!error && enPiezas.indexOf(id) >= 0 && cantidad !== Math.floor(cantidad)) {
+                    error = 'El material ' + id + ' se mide en piezas: su cantidad en la receta debe ser un número entero';
+                }
                 vistos[id] = true;
             });
         }
@@ -256,7 +286,8 @@ function validarMaterialForm(f) {
     error = error || revisarNombre(limpiarTexto(f.nombre.value), 'nombre');
     if (!error && !f.categoria.value) error = 'Selecciona una categoría';
     if (!error && !f.unidadMedida.value) error = 'Selecciona una unidad de medida';
-    if (!error && f.accion.value === 'crear') error = revisarNumero(f.cantidadDisponible.value.trim(), 'La cantidad inicial', 0, 10000000, piezas);
+    // La cantidad inicial es opcional: vacío cuenta como 0 (igual que en el servidor)
+    if (!error && f.accion.value === 'crear' && f.cantidadDisponible.value.trim() !== '') error = revisarNumero(f.cantidadDisponible.value.trim(), 'La cantidad inicial', 0, 10000000, piezas);
     error = error || revisarNumero(f.stockMinimo.value.trim(), 'El stock mínimo', 0, 10000000, piezas);
     return errorFormulario(f, error);
 }

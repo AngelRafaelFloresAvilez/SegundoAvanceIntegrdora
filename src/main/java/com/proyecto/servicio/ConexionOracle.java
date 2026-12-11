@@ -4,6 +4,7 @@ import java.io.File;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 public class ConexionOracle {
 
@@ -30,7 +31,17 @@ public class ConexionOracle {
     }
 
     public Connection conectar() throws SQLException {
-        return DriverManager.getConnection(getUrl(), USUARIO, PASSWORD);
+        Connection c = DriverManager.getConnection(getUrl(), USUARIO, PASSWORD);
+        // En Autonomous Database el servicio _high hace los DELETE/INSERT en paralelo; cuando una
+        // transacción lee una tabla y luego la borra y reescribe (alertas, recetas), esos procesos
+        // chocan entre sí (ORA-12860). La app hace transacciones chicas: no necesita paralelismo.
+        try (Statement st = c.createStatement()) {
+            st.execute("ALTER SESSION DISABLE PARALLEL DML");
+        } catch (SQLException e) {
+            c.close();
+            throw e;
+        }
+        return c;
     }
 
     public String getUrl() {

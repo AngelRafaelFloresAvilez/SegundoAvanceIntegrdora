@@ -2,6 +2,7 @@ package com.proyecto.servlet;
 
 import com.proyecto.modelo.Usuario;
 import com.proyecto.servicio.Almacen;
+import com.proyecto.servicio.NegocioException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -51,6 +52,42 @@ public abstract class BaseServlet extends HttpServlet {
     /** Igual que param, pero junta los espacios repetidos ("Pulsera   Aurora" -> "Pulsera Aurora"). */
     protected String texto(HttpServletRequest req, String nombre) {
         return param(req, nombre).replaceAll("\\s+", " ");
+    }
+
+    /**
+     * Lee un número entero sin signo (solo dígitos). Rechaza decimales, letras,
+     * notación científica (1e3) y sufijos como 5d que Integer/Double aceptarían.
+     */
+    protected int entero(String texto, String campo) throws NegocioException {
+        revisarNumero(texto, campo);
+        if (!texto.matches("\\d{1,9}")) {
+            throw new NegocioException(campo + " debe ser un número entero, sin decimales");
+        }
+        return Integer.parseInt(texto);
+    }
+
+    /** Lee un número sin signo con máximo 2 decimales (ejemplo: 12 o 12.50). */
+    protected double decimal(String texto, String campo) throws NegocioException {
+        revisarNumero(texto, campo);
+        if (!texto.matches("\\d{1,9}(\\.\\d{1,2})?")) {
+            throw new NegocioException(campo + " debe ser un número con máximo 2 decimales");
+        }
+        return Double.parseDouble(texto);
+    }
+
+    private void revisarNumero(String texto, String campo) throws NegocioException {
+        if (texto.isEmpty()) {
+            throw new NegocioException(campo + " es obligatorio");
+        }
+        if (texto.startsWith("-")) {
+            throw new NegocioException(campo + " no puede ser negativo");
+        }
+        if (!texto.matches("[0-9.]+")) {
+            throw new NegocioException(campo + " solo admite números");
+        }
+        if (texto.matches("\\d{10,}(\\.\\d*)?")) {
+            throw new NegocioException(campo + " es demasiado grande");
+        }
     }
 
     protected void exito(HttpServletRequest req, String mensaje) {

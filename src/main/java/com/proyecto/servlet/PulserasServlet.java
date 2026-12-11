@@ -35,6 +35,7 @@ public class PulserasServlet extends BaseServlet {
         req.setAttribute("piedras", almacen().piedras());
         req.setAttribute("tallas", almacen().getTallas());
         req.setAttribute("disenos", almacen().getDisenos());
+        req.setAttribute("materiales", almacen().filtrarMateriales("", "", ""));
         mostrar(req, resp, "pulseras", "pulseras");
     }
 
@@ -56,7 +57,7 @@ public class PulserasServlet extends BaseServlet {
                 almacen().actualizarPulsera(p, usuario(req));
                 exito(req, "Pulsera " + p.getCodigo() + " actualizada correctamente");
             } else if (accion.equals("producir")) {
-                int cantidad = Integer.parseInt(param(req, "cantidad"));
+                int cantidad = entero(param(req, "cantidad"), "La cantidad a producir");
                 almacen().producir(param(req, "codigo"), cantidad, usuario(req));
                 exito(req, "Se agregaron " + cantidad + " pieza(s) al stock y se descontó la materia prima");
             } else if (accion.equals("eliminar")) {
@@ -81,12 +82,22 @@ public class PulserasServlet extends BaseServlet {
         p.setDiseno(texto(req, "diseno"));
         p.setTalla(param(req, "talla"));
         p.setDescripcion(param(req, "descripcion"));
+        // Los obligatorios de texto se revisan primero, en el mismo orden que el formulario
+        if (p.getNombre().isEmpty()) {
+            throw new NegocioException("El nombre de la pulsera es obligatorio");
+        }
+        if (p.getTipoPiedra().isEmpty()) {
+            throw new NegocioException("El tipo de piedra es obligatorio");
+        }
+        if (p.getTalla().isEmpty()) {
+            throw new NegocioException("Selecciona una talla válida");
+        }
         try {
-            p.setPrecioVenta(Double.parseDouble(param(req, "precioVenta")));
-            p.setStockMinimo(Integer.parseInt(param(req, "stockMinimo")));
+            p.setPrecioVenta(decimal(param(req, "precioVenta"), "El precio"));
+            p.setStockMinimo(entero(param(req, "stockMinimo"), "El stock mínimo"));
             String stock = param(req, "stockActual");
             if (!stock.isEmpty()) {
-                p.setStockActual(Integer.parseInt(stock));
+                p.setStockActual(entero(stock, "Las existencias iniciales"));
             }
         } catch (NumberFormatException e) {
             throw new NegocioException("Verifica que el precio y las existencias sean números válidos");
@@ -107,11 +118,11 @@ public class PulserasServlet extends BaseServlet {
                 throw new NegocioException("La receta debe tener el formato MP-01:21, MP-06:0.5");
             }
             try {
-                double cantidad = Double.parseDouble(partes[1].trim());
+                double cantidad = decimal(partes[1].trim(), "La cantidad de " + partes[0].trim() + " en la receta");
                 if (cantidad <= 0) {
                     throw new NegocioException("Las cantidades de la receta deben ser mayores a cero");
                 }
-                p.agregarInsumo(partes[0].trim(), cantidad);
+                p.agregarInsumo(almacen().idMaterialRegistrado(partes[0].trim()), cantidad);
             } catch (NumberFormatException e) {
                 throw new NegocioException("La receta debe tener el formato MP-01:21, MP-06:0.5");
             }

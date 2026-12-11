@@ -52,7 +52,7 @@ public class VentasServlet extends BaseServlet {
             int[] cantidades = new int[textos.length];
             int i = 0;
             while (i < textos.length) {
-                cantidades[i] = Integer.parseInt(textos[i].trim());
+                cantidades[i] = entero(textos[i].trim(), "La cantidad del renglón " + (i + 1));
                 i++;
             }
             Venta venta = almacen().registrarVenta(codigos, cantidades, param(req, "metodoPago"), usuario(req));

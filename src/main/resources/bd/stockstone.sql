@@ -22,7 +22,9 @@ CREATE TABLE materia_prima (
     categoria            VARCHAR2(30 CHAR)  NOT NULL,
     cantidad_disponible  NUMBER(12,2)       DEFAULT 0 NOT NULL CHECK (cantidad_disponible >= 0),
     unidad_medida        VARCHAR2(10 CHAR)  NOT NULL,
-    stock_minimo         NUMBER(12,2)       DEFAULT 0 NOT NULL CHECK (stock_minimo >= 0)
+    stock_minimo         NUMBER(12,2)       DEFAULT 0 NOT NULL CHECK (stock_minimo >= 0),
+    CONSTRAINT ck_mp_piezas_enteras CHECK (unidad_medida <> 'piezas'
+        OR (cantidad_disponible = TRUNC(cantidad_disponible) AND stock_minimo = TRUNC(stock_minimo)))
 );
 
 CREATE TABLE pulsera (

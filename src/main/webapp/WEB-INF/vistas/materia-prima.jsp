@@ -93,17 +93,19 @@
                 </div>
                 <div class="campo">
                     <label>Unidad de medida</label>
-                    <select name="unidadMedida" required>
+                    <select name="unidadMedida" required onchange="ajustarUnidadMaterial(this.form)">
                         <c:forEach var="u" items="${unidades}"><option value="${u}">${u}</option></c:forEach>
                     </select>
                 </div>
                 <div class="campo" id="grupoCantidad">
                     <label>Cantidad inicial</label>
-                    <input type="number" name="cantidadDisponible" min="0" max="10000000" step="0.01" value="0">
+                    <input type="number" name="cantidadDisponible" min="0" max="10000000" step="1" value="0">
+                    <div class="ayuda unidad-ayuda"></div>
                 </div>
                 <div class="campo">
                     <label>Stock mínimo</label>
-                    <input type="number" name="stockMinimo" min="0" max="10000000" step="0.01" value="10" required>
+                    <input type="number" name="stockMinimo" min="0" max="10000000" step="1" value="10" required>
+                    <div class="ayuda unidad-ayuda"></div>
                 </div>
             </div>
             <div class="modal-pie">
@@ -123,7 +125,8 @@
             <input type="hidden" name="id">
             <div class="campo">
                 <label>Cantidad que ingresa</label>
-                <input type="number" name="cantidad" min="0.01" max="10000000" step="0.01" required>
+                <input type="number" name="cantidad" min="1" max="10000000" step="1" required>
+                <div class="ayuda" id="ayudaReabastecer"></div>
             </div>
             <div class="modal-pie">
                 <button type="button" class="btn claro" onclick="cerrarModal('modalReabastecer')">Cancelar</button>
